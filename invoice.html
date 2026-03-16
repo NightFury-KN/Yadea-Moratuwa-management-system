@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Invoice — Yadea Moratuwa</title>
+  <script src="js/theme.js"></script>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    /* ── Invoice-page specific ── */
+    .search-bar {
+      display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap;
+    }
+    .search-bar input[type="text"] {
+      flex: 1; min-width: 180px; height: 38px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23a8a59e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cline x1='21' y1='21' x2='16.65' y2='16.65'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: 11px center;
+      padding-left: 34px;
+    }
+    .search-bar select { width: auto; flex-shrink: 0; }
+
+    .date-range {
+      display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 14px;
+    }
+    .date-range label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-faint); }
+    .date-range input[type="date"] { width: 150px; height: 36px; font-size: 13px; }
+    .date-range .btn-sm { flex-shrink: 0; }
+
+    .totals-bar {
+      background: linear-gradient(135deg, var(--orange) 0%, var(--orange-mid) 100%); color: white;
+      border-radius: var(--radius-lg); padding: 14px 18px;
+      margin-bottom: 16px;
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;
+      animation: fadeUp 0.3s both;
+    }
+    .totals-bar .t-item .t-label {
+      font-size: 10px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.08em; color: rgba(255,255,255,0.45); margin-bottom: 4px;
+    }
+    .totals-bar .t-item .t-value {
+      font-size: 15px; font-weight: 700; font-family: 'DM Mono', monospace;
+    }
+    .totals-bar .t-item .t-value.green  { color: #6ee7b7; }
+    .totals-bar .t-item .t-value.amber  { color: #fcd34d; }
+    .totals-bar .t-item .t-value.blue   { color: #93c5fd; }
+
+    .record-row {
+      background: var(--surface); border: 1.5px solid var(--border);
+      border-left: 4px solid var(--blue-mid);
+      border-radius: var(--radius-lg); padding: 14px 18px;
+      display: grid; grid-template-columns: 1fr auto;
+      gap: 0 16px; cursor: pointer;
+      transition: border-color var(--transition), box-shadow var(--transition), transform var(--transition);
+      box-shadow: var(--shadow); margin-bottom: 8px;
+      text-decoration: none; color: inherit;
+      animation: fadeUp 0.22s both;
+    }
+    .record-row:hover { border-color: var(--blue-border); box-shadow: var(--shadow-md); transform: translateY(-1px); }
+    .record-row.invoiced { border-left-color: var(--green-mid); }
+    .record-row.invoiced:hover { border-color: var(--green-border); }
+
+    .rr-left {}
+    .rr-name { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .rr-meta { font-size: 12px; color: var(--text-muted); display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+    .rr-meta .mono { font-family: 'DM Mono', monospace; font-size: 11px; }
+    .rr-inv-num { font-size: 11px; font-family: 'DM Mono', monospace; color: var(--green); font-weight: 700; background: var(--green-bg); border: 1px solid var(--green-border); padding: 2px 8px; border-radius: 20px; }
+
+    .rr-right { display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; gap: 8px; }
+    .rr-price { font-size: 16px; font-weight: 700; font-family: 'DM Mono', monospace; letter-spacing: -0.02em; }
+    .rr-badges { display: flex; gap: 5px; justify-content: flex-end; flex-wrap: wrap; }
+
+    .rr-checks { margin-top: 8px; display: flex; gap: 5px; flex-wrap: wrap; }
+
+    /* Print styles */
+    @media print {
+      .topnav, .search-bar, .date-range, .filter-tabs, .no-print, #toast { display: none !important; }
+      body { background: white; font-size: 12px; }
+      .page-wrap { padding: 0; max-width: 100%; }
+      .totals-bar { background: #1a1917 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .record-row { break-inside: avoid; box-shadow: none; transform: none !important; border: 1px solid #ccc !important; }
+      .page-title::after { content: ' — ' attr(data-date); font-size: 13px; font-weight: 400; color: #666; }
+    }
+
+    @media (max-width: 580px) {
+      .totals-bar { grid-template-columns: 1fr 1fr; }
+      .record-row { grid-template-columns: 1fr; }
+      .rr-right { flex-direction: row; align-items: center; margin-top: 8px; }
+    }
+  </style>
+</head>
+<body>
+
+<nav class="topnav">
+  <div class="nav-brand">
+    <span class="logo">Yadea</span>
+    <span class="location">Moratuwa</span>
+  </div>
+  <div class="nav-links">
+    <a href="dashboard.html"    class="nav-link">Dashboard</a>
+    <a href="advance.html"      class="nav-link" id="nav-advance">Advance</a>
+    <a href="index.html"        class="nav-link">Shop</a>
+    <a href="shop-tracker.html" class="nav-link">Tracker</a>
+    <a href="invoice.html"      class="nav-link active">Invoice</a>
+    <button class="theme-toggle" onclick="toggleTheme()" title="Toggle dark mode" style="margin-left:6px;"></button>
+    <button onclick="Auth.signOut()" style="background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.2);border-radius:var(--radius);padding:5px 11px;font-size:12px;font-weight:600;color:rgba(255,255,255,0.75);cursor:pointer;margin-left:4px;font-family:'DM Sans',sans-serif;transition:all 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.2)'" onmouseout="this.style.background='rgba(255,255,255,0.12)'">Sign out</button>
+  </div>
+</nav>
+
+<div class="page-wrap">
+  <div class="page-header">
+    <div class="page-header-left">
+      <div class="page-title" id="page-title" data-date="">Invoice desk</div>
+      <div class="page-subtitle">Search, filter, and process all purchase records</div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;" class="no-print">
+      <div style="display:flex;align-items:center;gap:5px;font-size:12px;color:var(--green);font-weight:600;">
+        <span style="width:7px;height:7px;border-radius:50%;background:var(--green);display:inline-block;animation:pulse 1.5s infinite;"></span>Live
+      </div>
+      <button class="btn btn-secondary btn-sm" onclick="printView()">🖨 Print</button>
+      <button class="btn btn-secondary btn-sm" onclick="exportCSV()">⬇ CSV</button>
+    </div>
+  </div>
+
+  <!-- Stats row -->
+  <div class="stats-row" id="top-stats">
+    <div class="stat-card"><div class="stat-label">Total</div><div class="stat-value" id="stat-total">—</div></div>
+    <div class="stat-card"><div class="stat-label">Pending</div><div class="stat-value" id="stat-pending" style="color:var(--amber);">—</div></div>
+    <div class="stat-card"><div class="stat-label">Invoiced</div><div class="stat-value" id="stat-invoiced" style="color:var(--green);">—</div></div>
+    <div class="stat-card"><div class="stat-label">Revenue</div><div class="stat-value" id="stat-rev" style="font-size:14px;">—</div></div>
+  </div>
+
+  <!-- Search + type filter -->
+  <div class="search-bar no-print">
+    <input type="text" id="search-input" placeholder="Search by customer name…" oninput="applyFilters()">
+    <select id="type-filter" onchange="applyFilters()" style="width:160px;">
+      <option value="">All payment types</option>
+      <option value="cash">Cash only</option>
+      <option value="credit">Credit only</option>
+    </select>
+  </div>
+
+  <!-- Date range -->
+  <div class="date-range no-print">
+    <label>From</label>
+    <input type="date" id="date-from" onchange="applyFilters()">
+    <label>To</label>
+    <input type="date" id="date-to" onchange="applyFilters()">
+    <button class="btn btn-secondary btn-sm" onclick="clearDates()">Clear dates</button>
+  </div>
+
+  <!-- Status tabs -->
+  <div class="filter-tabs no-print">
+    <button class="filter-tab active" data-filter="all"      onclick="setStatus('all')">All</button>
+    <button class="filter-tab"        data-filter="pending"  onclick="setStatus('pending')">Pending</button>
+    <button class="filter-tab"        data-filter="invoiced" onclick="setStatus('invoiced')">Invoiced</button>
+  </div>
+
+  <!-- Filtered totals bar -->
+  <div class="totals-bar" id="totals-bar">
+    <div class="t-item"><div class="t-label">Showing</div><div class="t-value" id="tot-count">—</div></div>
+    <div class="t-item"><div class="t-label">Total value</div><div class="t-value blue" id="tot-value">—</div></div>
+    <div class="t-item"><div class="t-label">Cash</div><div class="t-value green" id="tot-cash">—</div></div>
+    <div class="t-item"><div class="t-label">Credit</div><div class="t-value amber" id="tot-credit">—</div></div>
+  </div>
+
+  <!-- Record list -->
+  <div id="record-list"></div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-storage-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/store.js"></script>
+<script src="js/auth.js"></script>
+<script>
+  Auth.require();
+
+  let allRecords   = [];
+  let currentStatus = 'all';
+
+  document.getElementById('page-title').dataset.date = new Date().toLocaleDateString('en-GB');
+
+  function setStatus(s) {
+    currentStatus = s;
+    document.querySelectorAll('.filter-tab').forEach(t => t.classList.toggle('active', t.dataset.filter === s));
+    applyFilters();
+  }
+
+  function clearDates() {
+    document.getElementById('date-from').value = '';
+    document.getElementById('date-to').value   = '';
+    applyFilters();
+  }
+
+  function applyFilters() {
+    const search   = document.getElementById('search-input').value.trim().toLowerCase();
+    const typeF    = document.getElementById('type-filter').value;
+    const dateFrom = document.getElementById('date-from').value;
+    const dateTo   = document.getElementById('date-to').value;
+
+    let filtered = allRecords;
+
+    // Status
+    if (currentStatus === 'pending')  filtered = filtered.filter(r => !r.invoiced);
+    if (currentStatus === 'invoiced') filtered = filtered.filter(r =>  r.invoiced);
+
+    // Search
+    if (search) filtered = filtered.filter(r => r.name && r.name.toLowerCase().includes(search));
+
+    // Payment type
+    if (typeF) filtered = filtered.filter(r => r.type === typeF);
+
+    // Date range
+    if (dateFrom) filtered = filtered.filter(r => {
+      const d = r.createdAt?.toDate ? r.createdAt.toDate() : new Date(r.createdAt);
+      return d >= new Date(dateFrom);
+    });
+    if (dateTo) filtered = filtered.filter(r => {
+      const d = r.createdAt?.toDate ? r.createdAt.toDate() : new Date(r.createdAt);
+      return d <= new Date(dateTo + 'T23:59:59');
+    });
+
+    renderStats(filtered);
+    renderList(filtered);
+  }
+
+  function renderStats(filtered) {
+    const all = allRecords;
+    document.getElementById('stat-total').textContent    = all.length;
+    document.getElementById('stat-pending').textContent  = all.filter(r => !r.invoiced).length;
+    document.getElementById('stat-invoiced').textContent = all.filter(r =>  r.invoiced).length;
+    document.getElementById('stat-rev').textContent      = Utils.formatMoney(all.filter(r => r.invoiced).reduce((s,r) => s + (r.totalPrice||0), 0));
+
+    const cashVal   = filtered.filter(r => r.type === 'cash').reduce((s,r) => s + (r.totalPrice||0), 0);
+    const creditVal = filtered.filter(r => r.type === 'credit').reduce((s,r) => s + (r.totalPrice||0), 0);
+    const totalVal  = filtered.reduce((s,r) => s + (r.totalPrice||0), 0);
+
+    document.getElementById('tot-count').textContent  = filtered.length + ' record' + (filtered.length !== 1 ? 's' : '');
+    document.getElementById('tot-value').textContent  = Utils.formatMoney(totalVal);
+    document.getElementById('tot-cash').textContent   = Utils.formatMoney(cashVal);
+    document.getElementById('tot-credit').textContent = Utils.formatMoney(creditVal);
+  }
+
+  function renderList(records) {
+    const list = document.getElementById('record-list');
+    if (records.length === 0) {
+      list.innerHTML = `<div class="empty-state"><div class="icon">🔍</div><div class="label">No matching records</div><div class="desc">Try adjusting your filters</div></div>`;
+      return;
+    }
+
+    list.innerHTML = records.map((r, i) => {
+      const checks = [
+        { label: 'Photos',  ok: r.chk_photos },
+        { label: r.chk_gs_na ? 'GS (N/A)' : 'GS', ok: r.chk_gs || r.chk_gs_na },
+        ...(r.type === 'credit' ? [{ label: 'PO', ok: r.chk_po }] : []),
+        { label: 'ID copy', ok: r.chk_id_copy },
+      ];
+      const pills = checks.map(c =>
+        `<span class="check-pill ${c.ok ? 'ok' : 'warn'}">${c.ok ? '✓' : '!'} ${c.label}</span>`
+      ).join('');
+
+      return `
+        <a class="record-row ${r.invoiced ? 'invoiced' : ''} ${r.flagged ? 'flagged' : ''}" href="record.html?id=${r.id}" style="animation-delay:${i * 0.03}s">
+          <div class="rr-left">
+            <div class="rr-name">
+              ${r.name}
+              ${r.invoiceNumber ? `<span class="rr-inv-num"># ${r.invoiceNumber}</span>` : ''}
+              ${r.flagged ? '<span class="flag-dot" title="Flagged"></span>' : ''}
+              ${r.fromAdvance ? '<span class="from-advance-tag">from advance</span>' : ''}
+            </div>
+            <div class="rr-meta">
+              <span>${r.model}</span>
+              <span>${Utils.formatDate(r.createdAt)}</span>
+              ${r.infoSheetName ? '<span style="color:var(--blue);font-weight:600;">📄 Sheet</span>' : ''}
+            </div>
+            <div class="rr-checks">${pills}</div>
+          </div>
+          <div class="rr-right">
+            <div class="rr-price">${Utils.formatMoney(r.totalPrice)}</div>
+            <div class="rr-badges">
+              <span class="badge ${r.type === 'cash' ? 'badge-blue' : 'badge-gray'}">${r.type}</span>
+              <span class="badge ${r.invoiced ? 'badge-green' : 'badge-amber'}">${r.invoiced ? 'Invoiced' : 'Pending'}</span>
+            </div>
+          </div>
+        </a>`;
+    }).join('');
+  }
+
+  // ── Export CSV ─────────────────────────────────────────────────────────────
+  function exportCSV() {
+    const search   = document.getElementById('search-input').value.trim().toLowerCase();
+    const typeF    = document.getElementById('type-filter').value;
+    const dateFrom = document.getElementById('date-from').value;
+    const dateTo   = document.getElementById('date-to').value;
+    let filtered   = allRecords;
+    if (currentStatus === 'pending')  filtered = filtered.filter(r => !r.invoiced);
+    if (currentStatus === 'invoiced') filtered = filtered.filter(r =>  r.invoiced);
+    if (search) filtered = filtered.filter(r => r.name?.toLowerCase().includes(search));
+    if (typeF)  filtered = filtered.filter(r => r.type === typeF);
+    if (dateFrom) filtered = filtered.filter(r => {
+      const d = r.createdAt?.toDate ? r.createdAt.toDate() : new Date(r.createdAt);
+      return d >= new Date(dateFrom);
+    });
+    if (dateTo) filtered = filtered.filter(r => {
+      const d = r.createdAt?.toDate ? r.createdAt.toDate() : new Date(r.createdAt);
+      return d <= new Date(dateTo + 'T23:59:59');
+    });
+
+    const headers = ['Invoice No','Name','Tel 1','Tel 2','Model','Type','Total Price','Finance Co','Down Payment','PO No','Date','Invoiced','Notes'];
+    const rows    = filtered.map(r => [
+      r.invoiceNumber || '',
+      r.name || '',
+      r.tel1 || '',
+      r.tel2 || '',
+      r.model || '',
+      r.type || '',
+      r.totalPrice || 0,
+      r.financeCo || '',
+      r.downpayment || '',
+      r.poNum || '',
+      Utils.formatDate(r.createdAt),
+      r.invoiced ? 'Yes' : 'No',
+      (r.notes || '').replace(/"/g, '""')
+    ]);
+
+    const csv = [headers, ...rows].map(row => row.map(v => `"${v}"`).join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const a    = document.createElement('a');
+    a.href     = URL.createObjectURL(blob);
+    a.download = `yadea-records-${new Date().toISOString().split('T')[0]}.csv`;
+    a.click();
+    Utils.showToast('CSV exported', 'success');
+  }
+
+  function printView() {
+    window.print();
+  }
+
+  // ── Real-time ──────────────────────────────────────────────────────────────
+  Utils.showLoading(document.getElementById('record-list'), 'Connecting…');
+
+  Store.onSnapshot(records => {
+    allRecords = records;
+    applyFilters();
+  });
+
+  AdvanceStore.onSnapshot(advances => {
+    const attn = advances.filter(a => a.status === 'active' && (AdvanceStore.isExpired(a) || AdvanceStore.needsCallReminder(a)));
+    if (attn.length > 0) document.getElementById('nav-advance').innerHTML = 'Advance <span class="nav-dot"></span>';
+  });
+</script>
+</body>
+</html>

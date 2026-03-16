@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign in — Yadea Moratuwa</title>
+  <script src="js/theme.js"></script>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: var(--bg);
+    }
+
+    .login-wrap {
+      width: 100%;
+      max-width: 380px;
+      animation: fadeUp 0.35s both;
+    }
+
+    .login-brand {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+
+    .login-logo {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 56px; height: 56px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, var(--orange) 0%, var(--orange-mid) 60%, var(--orange-bright) 100%);
+      font-size: 26px;
+      margin-bottom: 14px;
+      box-shadow: 0 6px 20px rgba(232,78,0,0.3);
+    }
+
+    .login-title {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      margin-bottom: 4px;
+    }
+
+    .login-sub {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .login-card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 28px;
+      box-shadow: var(--shadow-md);
+    }
+
+    .login-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 16px;
+    }
+
+    .login-field label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .login-field input {
+      height: 42px;
+      font-size: 15px;
+    }
+
+    .login-field input:focus {
+      border-color: var(--orange-mid);
+      box-shadow: 0 0 0 3px rgba(232,78,0,0.12);
+    }
+
+    .login-btn {
+      width: 100%;
+      height: 44px;
+      font-size: 15px;
+      font-weight: 700;
+      background: linear-gradient(90deg, var(--orange) 0%, var(--orange-mid) 50%, var(--orange-bright) 100%);
+      background-size: 200% auto;
+      color: white;
+      border: none;
+      border-radius: var(--radius);
+      cursor: pointer;
+      margin-top: 8px;
+      transition: all var(--transition);
+      font-family: 'DM Sans', sans-serif;
+      letter-spacing: 0.01em;
+    }
+
+    .login-btn:hover {
+      background-position: right center;
+      box-shadow: 0 4px 16px rgba(232,78,0,0.35);
+    }
+
+    .login-btn:active { transform: scale(0.98); }
+    .login-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .login-error {
+      background: var(--red-bg);
+      border: 1.5px solid var(--red-border);
+      border-radius: var(--radius);
+      padding: 10px 14px;
+      font-size: 13px;
+      color: var(--red);
+      margin-bottom: 14px;
+      display: none;
+      animation: slideDown 0.2s both;
+    }
+    .login-error.show { display: block; }
+
+    .login-footer {
+      text-align: center;
+      margin-top: 20px;
+      font-size: 12px;
+      color: var(--text-faint);
+    }
+
+    .theme-toggle-login {
+      position: fixed;
+      top: 16px; right: 16px;
+    }
+  </style>
+</head>
+<body>
+
+<button class="theme-toggle theme-toggle-login" onclick="toggleTheme()" title="Toggle dark mode"></button>
+
+<div class="login-wrap">
+  <div class="login-brand">
+    <div class="login-logo">⚡</div>
+    <div class="login-title">Yadea Moratuwa</div>
+    <div class="login-sub">Customer management system</div>
+  </div>
+
+  <div class="login-card">
+    <div class="login-error" id="login-error"></div>
+
+    <div class="login-field">
+      <label>Email</label>
+      <input type="email" id="login-email" placeholder="admin@yadea.lk" autocomplete="email" onkeydown="if(event.key==='Enter')doLogin()">
+    </div>
+
+    <div class="login-field">
+      <label>Password</label>
+      <input type="password" id="login-password" placeholder="••••••••" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
+    </div>
+
+    <button class="login-btn" id="login-btn" onclick="doLogin()">Sign in</button>
+  </div>
+
+  <div class="login-footer">Yadea Moratuwa · Internal system</div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-storage-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+<script>
+  // If already signed in, go straight to dashboard
+  firebase.auth().onAuthStateChanged(user => {
+    if (user) window.location.href = 'dashboard.html';
+  });
+
+  async function doLogin() {
+    const email    = document.getElementById('login-email').value.trim();
+    const password = document.getElementById('login-password').value;
+    const btn      = document.getElementById('login-btn');
+    const errEl    = document.getElementById('login-error');
+
+    if (!email || !password) {
+      showError('Enter your email and password.');
+      return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = 'Signing in…';
+    errEl.classList.remove('show');
+
+    try {
+      await firebase.auth().signInWithEmailAndPassword(email, password);
+      // onAuthStateChanged will redirect to dashboard
+    } catch(err) {
+      const msgs = {
+        'auth/user-not-found':   'No account found with that email.',
+        'auth/wrong-password':   'Incorrect password.',
+        'auth/invalid-email':    'Invalid email address.',
+        'auth/too-many-requests':'Too many attempts. Try again later.',
+        'auth/invalid-credential': 'Incorrect email or password.',
+      };
+      showError(msgs[err.code] || 'Sign in failed. Try again.');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Sign in';
+    }
+  }
+
+  function showError(msg) {
+    const el = document.getElementById('login-error');
+    el.textContent = msg;
+    el.classList.add('show');
+  }
+</script>
+</body>
+</html>

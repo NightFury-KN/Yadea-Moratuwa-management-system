@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Record — Yadea Moratuwa</title>
+  <script src="js/theme.js"></script>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<nav class="topnav">
+  <div class="nav-brand">
+    <span class="logo">Yadea</span>
+    <span class="location">Moratuwa</span>
+  </div>
+  <div class="nav-links">
+    <a href="dashboard.html" class="nav-link">Dashboard</a>
+    <a href="advance.html"   class="nav-link" id="nav-advance">Advance</a>
+    <a href="index.html"     class="nav-link">Shop</a>
+    <a href="shop-tracker.html" class="nav-link">Tracker</a>
+    <a href="invoice.html"      class="nav-link active">Invoice</a>
+    <button class="theme-toggle" onclick="toggleTheme()" title="Toggle dark mode" style="margin-left:6px;"></button>
+    <button onclick="Auth.signOut()" style="background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.2);border-radius:var(--radius);padding:5px 11px;font-size:12px;font-weight:600;color:rgba(255,255,255,0.75);cursor:pointer;margin-left:4px;font-family:'DM Sans',sans-serif;transition:all 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.2)'" onmouseout="this.style.background='rgba(255,255,255,0.12)'">Sign out</button>
+  </div>
+</nav>
+
+<div class="page-wrap">
+  <a href="invoice.html" class="back-link">← Back to records</a>
+  <div id="page-content">
+    <div class="empty-state"><div class="icon">⏳</div><div class="label">Loading…</div></div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-storage-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/store.js"></script>
+<script src="js/auth.js"></script>
+<script>
+  Auth.require();
+
+  const id = Utils.getParam('id');
+  let R = null;
+
+  async function load() {
+    try {
+      const advances = await AdvanceStore.getAll();
+      const attn = advances.filter(a => a.status === 'active' && (AdvanceStore.isExpired(a) || AdvanceStore.needsCallReminder(a)));
+      if (attn.length > 0) document.getElementById('nav-advance').innerHTML = 'Advance <span class="nav-dot"></span>';
+    } catch(e) {}
+
+    R = await Store.getById(id);
+    if (!R) {
+      document.getElementById('page-content').innerHTML =
+        `<div class="empty-state"><div class="icon">❓</div><div class="label">Record not found</div></div>`;
+      return;
+    }
+    render();
+  }
+
+  function coverNoteLabel(v) {
+    if (v === 'issued')      return 'Cover note issued';
+    if (v === 'card_issued') return 'Card issued';
+    return 'Cover note not issued';
+  }
+  function coverNoteBadge(v) {
+    if (v === 'issued')      return 'badge-green';
+    if (v === 'card_issued') return 'badge-blue';
+    return 'badge-gray';
+  }
+
+  function render() {
+    const r        = R;
+    const initials = Utils.initials(r.name);
+
+    const creditBlock = r.type === 'credit' ? `
+      <div class="data-item"><div class="lbl">Finance company</div><div class="val">${r.financeCo||'—'}</div></div>
+      <div class="data-item"><div class="lbl">Down payment</div><div class="val mono">${Utils.formatMoney(r.downpayment)}</div></div>
+      <div class="data-item"><div class="lbl">PO number</div><div class="val mono">${r.poNum||'—'}</div></div>` : '';
+
+    const notesBlock = r.notes ? `
+      <div class="card section-notes">
+        <div class="card-title">Notes</div>
+        <p style="font-size:14px;line-height:1.65;white-space:pre-wrap;">${r.notes}</p>
+      </div>` : '';
+
+    // Info sheet — show download link if URL available
+    const sheetBlock = r.infoSheetUrl
+      ? `<div class="file-attached" style="margin-top:0;">
+           <span class="file-icon">📄</span>
+           <a class="file-name" href="${r.infoSheetUrl}" target="_blank" style="color:var(--blue);">${r.infoSheetName || 'Info sheet'}</a>
+           <span class="file-size">Open / download</span>
+         </div>`
+      : r.infoSheetName
+        ? `<div class="file-attached" style="margin-top:0;"><span class="file-icon">📄</span><span class="file-name">${r.infoSheetName}</span></div>`
+        : `<p style="font-size:13px;color:var(--text-faint);">No info sheet uploaded</p>`;
+
+    // NIC photos — show actual images if URLs uploaded, otherwise placeholder boxes
+    const photosBlock = (r.photoUrls && r.photoUrls.length > 0)
+      ? r.photoUrls.map((url, i) =>
+          `<a href="${url}" target="_blank" class="photo-box" style="cursor:pointer;">
+             <img src="${url}" alt="NIC ${i+1}">
+           </a>`).join('')
+      : r.photoCount > 0
+        ? Array.from({length:r.photoCount},(_,i)=>`<div class="photo-box">NIC ${i+1}</div>`).join('')
+        : `<p style="font-size:13px;color:var(--text-faint);">No photos uploaded</p>`;
+
+    const advanceBanner = r.fromAdvance ? `
+      <div class="card from-advance-card" style="margin-bottom:16px;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span style="font-size:20px;">🔗</span>
+          <div>
+            <div style="font-weight:700;font-size:14px;color:var(--purple);">From advance booking</div>
+            <div style="font-size:12px;color:var(--purple-mid);opacity:0.75;">Transferred from an advance payment record.</div>
+          </div>
+          ${r.advanceId ? `<a href="advance-record.html?id=${r.advanceId}" style="margin-left:auto;font-size:12px;color:var(--purple);text-decoration:underline;white-space:nowrap;">View advance →</a>` : ''}
+        </div>
+      </div>` : '';
+
+    document.getElementById('page-content').innerHTML = `
+      ${advanceBanner}
+
+      <div class="detail-header">
+        <div class="detail-avatar">${initials}</div>
+        <div class="detail-info">
+          <div class="name">${r.name}</div>
+          <div class="meta-row">
+            <span class="badge ${r.type==='cash'?'badge-blue':'badge-gray'}">${r.type}</span>
+            <span class="badge ${r.invoiced?'badge-green':'badge-amber'}">${r.invoiced?'Invoiced':'Pending'}</span>
+            ${r.fromAdvance?'<span class="from-advance-tag">from advance</span>':''}
+            ${r.flagged?'<span style="display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--red);font-weight:700;background:var(--red-bg);border:1px solid var(--red-border);padding:2px 9px;border-radius:20px;">⚑ Flagged</span>':''}
+            <span style="font-size:12px;color:var(--text-faint);font-family:\'DM Mono\',monospace;">${Utils.formatDate(r.createdAt)}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card section-customer">
+        <div class="card-title">Customer</div>
+        <div class="data-grid">
+          <div class="data-item"><div class="lbl">Full name</div><div class="val">${r.name}</div></div>
+          <div class="data-item"><div class="lbl">Telephone 1</div><div class="val mono">${r.tel1}</div></div>
+          <div class="data-item"><div class="lbl">Telephone 2</div><div class="val mono">${r.tel2||'—'}</div></div>
+        </div>
+      </div>
+
+      ${notesBlock}
+
+      <div class="card section-docs">
+        <div class="card-title">Customer information sheet</div>
+        ${(r.infoSheet && Object.values(r.infoSheet).some(v=>v)) ? `
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+            ${r.infoSheet.vehicleModel   ? '<div><div class="lbl">Vehicle model</div><div class="val">'+r.infoSheet.vehicleModel+'</div></div>' : ''}
+            ${r.infoSheet.color          ? '<div><div class="lbl">Color</div><div class="val">'+r.infoSheet.color+'</div></div>' : ''}
+            ${r.infoSheet.motorNumber    ? '<div><div class="lbl">Motor number</div><div class="val mono">'+r.infoSheet.motorNumber+'</div></div>' : ''}
+            ${r.infoSheet.chassisNumber  ? '<div><div class="lbl">Chassis number</div><div class="val mono">'+r.infoSheet.chassisNumber+'</div></div>' : ''}
+            ${r.infoSheet.nicNumber      ? '<div><div class="lbl">NIC number</div><div class="val mono">'+r.infoSheet.nicNumber+'</div></div>' : ''}
+            ${r.infoSheet.financeCompany ? '<div><div class="lbl">Finance company</div><div class="val">'+r.infoSheet.financeCompany+'</div></div>' : ''}
+          </div>
+          ${r.infoSheet.remarks ? '<div style="margin-top:12px;padding:10px 12px;background:var(--amber-bg);border:1px solid var(--amber-border);border-radius:var(--radius);font-size:13px;color:var(--amber);font-style:italic;">'+r.infoSheet.remarks+'</div>' : ''}
+        ` : '<p style="font-size:13px;color:var(--text-faint);">No info sheet data</p>'}
+      </div>
+
+      <div class="card section-docs">
+        <div class="card-title">ID photos</div>
+        <div class="photo-row">${photosBlock}</div>
+      </div>
+
+      <div class="card section-vehicle">
+        <div class="card-title">Vehicle</div>
+        <div class="data-grid">
+          <div class="data-item"><div class="lbl">Model</div><div class="val">${r.model}</div></div>
+        </div>
+      </div>
+
+      <div class="card section-payment">
+        <div class="card-title">Payment</div>
+        <div class="data-grid">
+          <div class="data-item"><div class="lbl">Type</div><div class="val">${r.type==='cash'?'Cash (full payment)':'Credit / Finance'}</div></div>
+          <div class="data-item"><div class="lbl">Total price</div><div class="val mono">${Utils.formatMoney(r.totalPrice)}</div></div>
+          ${creditBlock}
+        </div>
+      </div>
+
+      <div class="card section-docs">
+        <div class="card-title">Shop checklist — submitted by shop</div>
+        <div class="checklist readonly">
+          ${checkRow('Photos',             r.chk_photos,              'NIC / driving license photos')}
+          ${checkRow(r.chk_gs_na?'GS (N/A)':'GS', r.chk_gs||r.chk_gs_na, r.chk_gs_na?'Marked not applicable':'')}
+          ${r.type === 'credit' ? checkRow('PO', r.chk_po, 'Purchase order') : ''}
+          ${checkRow('ID copy / License',  r.chk_id_copy,             'Photocopy of NIC or driving license')}
+        </div>
+        <div class="divider"></div>
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <span style="font-size:13px;font-weight:600;color:var(--text-muted);">Insurance cover note</span>
+          <span class="badge ${coverNoteBadge(r.coverNote)}">${coverNoteLabel(r.coverNote)}</span>
+        </div>
+      </div>
+
+      <div class="card section-invoice">
+        <div class="card-title" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+          <span>Invoice controls</span>
+          <span class="badge ${r.invoiced?'badge-green':'badge-amber'}">${r.invoiced?'Done':'Pending'}</span>
+        </div>
+
+
+        <div style="margin-bottom:18px;padding:14px 16px;background:var(--green-bg);border:1.5px solid var(--green-border);border-radius:var(--radius);">
+          <div style="font-size:10px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--green);margin-bottom:8px;">Invoice number</div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input type="text" id="invoice-num-input" value="${r.invoiceNumber||''}" placeholder="e.g. INV-2024-001" style="flex:1;border-color:var(--green-border);" oninput="debounceSaveInvNum(this.value)">
+            <button class="btn btn-green btn-sm" onclick="saveInvNum()">Save</button>
+          </div>
+          ${r.invoiceNumber ? '<div style="font-size:11px;color:var(--green);margin-top:6px;font-family:\'DM Mono\',monospace;">Current: # ' + r.invoiceNumber + '</div>' : '<div style="font-size:11px;color:var(--text-faint);margin-top:6px;">Not set yet</div>'}
+        </div>
+
+        <div class="invoice-toggle-item featured" style="margin-bottom:18px;border-radius:var(--radius);">
+          <div class="toggle-info">
+            <div class="toggle-name">Mark as invoiced</div>
+            <div class="toggle-desc">Confirm this purchase has been invoiced</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="ctrl-invoiced" ${r.invoiced?'checked':''} onchange="save('invoiced',this.checked)">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+
+        <div class="invoice-toggle-item" style="border-color:var(--red-border);background:var(--red-bg);">
+          <div class="toggle-info">
+            <div class="toggle-name" style="color:var(--red);">Flag this record</div>
+            <div class="toggle-desc">Mark for attention — shows a red dot on the invoice list</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="ctrl-flagged" ${r.flagged?'checked':''} onchange="save('flagged',this.checked)">
+            <span class="slider" style="${r.flagged?'background:var(--red-mid);':''}"></span>
+          </label>
+        </div>
+
+        <div class="invoice-section-label">Before / at invoice</div>
+        <div class="invoice-toggle-list">
+          ${iToggle('ctrl-invoice',      'Invoice',             'Invoice document completed',       r.chk_invoice,      "save('chk_invoice',this.checked)")}
+          ${iToggle('ctrl-registration', 'Registration',        'Vehicle registration done',        r.chk_registration, "save('chk_registration',this.checked)")}
+          ${iToggle('ctrl-mta2',         'MTA2 Form',           'MTA2 form submitted',              r.chk_mta2,         "save('chk_mta2',this.checked)")}
+          ${iToggle('ctrl-commissioner', 'Commissioner letter', 'Letter obtained',                  r.chk_commissioner, "save('chk_commissioner',this.checked)")}
+          ${r.type==='credit' ? iToggle('ctrl-mt3','MT3','MT3 form (credit only)',r.chk_mt3,"save('chk_mt3',this.checked)") : ''}
+        </div>
+
+        <div class="divider"></div>
+        <div class="invoice-section-label">Bank slips</div>
+        <div class="invoice-toggle-list">
+          ${iToggle('ctrl-bank-slips','Bank slips','Bank payment slips received',r.chk_bank_slips,"save('chk_bank_slips',this.checked);toggleBankRows(this.checked)")}
+          <div class="invoice-toggle-item" id="bank-mail-row" style="${r.chk_bank_slips?'':'display:none;'}">
+            <div class="toggle-info"><div class="toggle-name">Bank slips mailed</div><div class="toggle-desc">Slips sent by mail</div></div>
+            <label class="switch"><input type="checkbox" id="ctrl-bank-mailed" ${r.chk_bank_slips_mailed?'checked':''} onchange="save('chk_bank_slips_mailed',this.checked);toggleMailDate(this.checked)"><span class="slider"></span></label>
+          </div>
+          <div class="invoice-toggle-item" id="mail-date-row" style="${r.chk_bank_slips_mailed?'':'display:none;'}">
+            <div class="toggle-info"><div class="toggle-name">Mailed date</div></div>
+            <input type="date" id="ctrl-mail-date" value="${r.bank_slips_mailed_date||''}" onchange="save('bank_slips_mailed_date',this.value)" style="width:160px;height:34px;font-size:13px;">
+          </div>
+        </div>
+
+        <div class="divider"></div>
+        <div class="invoice-section-label">Registration &amp; fees</div>
+        <div class="invoice-toggle-list">
+          ${iToggle('ctrl-reg-fees','Reg fees (slip)','Registration fee payment slip',r.chk_reg_fees_slip,"save('chk_reg_fees_slip',this.checked)")}
+        </div>
+
+        <div class="divider"></div>
+        <div class="invoice-section-label">Insurance cover note</div>
+        <div class="radio-group" style="margin-top:6px;">
+          <label class="radio-label"><input type="radio" name="cover-note-edit" value="not_issued" ${r.coverNote==='not_issued'?'checked':''} onchange="save('coverNote',this.value)">Cover note not issued</label>
+          <label class="radio-label"><input type="radio" name="cover-note-edit" value="issued" ${r.coverNote==='issued'?'checked':''} onchange="save('coverNote',this.value)">Issued</label>
+          <label class="radio-label"><input type="radio" name="cover-note-edit" value="card_issued" ${r.coverNote==='card_issued'?'checked':''} onchange="save('coverNote',this.value)">Card issued</label>
+        </div>
+      </div>
+
+      <div style="height:20px;"></div>`;
+  }
+
+  function checkRow(label, checked, hint) {
+    return `<div class="checklist-item">
+      <label class="check-label" style="pointer-events:none;">
+        <span class="checkmark-static ${checked?'checked':''}"></span>
+        <span class="check-text">${label}</span>
+      </label>
+      ${hint?`<span class="check-hint">${hint}</span>`:''}
+    </div>`;
+  }
+
+  function iToggle(id, name, desc, checked, onchange) {
+    return `<div class="invoice-toggle-item">
+      <div class="toggle-info"><div class="toggle-name">${name}</div><div class="toggle-desc">${desc}</div></div>
+      <label class="switch"><input type="checkbox" id="${id}" ${checked?'checked':''} onchange="${onchange}"><span class="slider"></span></label>
+    </div>`;
+  }
+
+  function toggleBankRows(show) {
+    document.getElementById('bank-mail-row').style.display = show ? '' : 'none';
+    if (!show) document.getElementById('mail-date-row').style.display = 'none';
+  }
+  function toggleMailDate(show) {
+    document.getElementById('mail-date-row').style.display = show ? '' : 'none';
+  }
+
+
+  let _invNumTimer = null;
+  function debounceSaveInvNum(val) {
+    clearTimeout(_invNumTimer);
+    _invNumTimer = setTimeout(() => saveInvNum(), 1200);
+  }
+  async function saveInvNum() {
+    const val = document.getElementById('invoice-num-input').value.trim();
+    await save('invoiceNumber', val);
+  }
+  async function save(field, value) {
+    try {
+      await Store.update(id, { [field]: value });
+      R = await Store.getById(id);
+      Utils.showToast('Saved', 'success');
+    } catch(e) {
+      Utils.showToast('Save failed — check connection', 'error');
+    }
+  }
+
+  load();
+</script>
+</body>
+</html>

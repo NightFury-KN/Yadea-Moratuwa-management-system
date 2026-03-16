@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Advance Payments — Yadea Moratuwa</title>
+  <script src="js/theme.js"></script>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .adv-filter-bar {
+      display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; align-items: center;
+    }
+    .adv-filter-bar input[type="text"] {
+      flex: 1; min-width: 160px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23a8a59e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cline x1='21' y1='21' x2='16.65' y2='16.65'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: 10px center;
+      padding-left: 32px;
+    }
+    .adv-filter-bar select { width: auto; flex-shrink: 0; min-width: 130px; }
+    .adv-filter-bar input[type="date"] { width: 148px; font-size: 13px; height: 38px; }
+    .adv-filter-bar .filter-label {
+      font-size: 11px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.06em; color: var(--text-faint); white-space: nowrap;
+    }
+
+    /* Card action buttons */
+    .adv-card-actions {
+      display: flex; gap: 6px; margin-top: 10px; padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    .adv-action-btn {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 5px 12px; font-size: 12px; font-weight: 600;
+      border-radius: var(--radius); cursor: pointer; border: 1.5px solid;
+      font-family: 'DM Sans', sans-serif; transition: all var(--transition);
+      text-decoration: none;
+    }
+    .adv-action-btn.edit {
+      background: var(--blue-bg); color: var(--blue); border-color: var(--blue-border);
+    }
+    .adv-action-btn.edit:hover { background: var(--blue-bg2); }
+    .adv-action-btn.delete {
+      background: var(--red-bg); color: var(--red); border-color: var(--red-border);
+    }
+    .adv-action-btn.delete:hover { background: var(--red-bg2); }
+    .adv-action-btn.view {
+      background: var(--surface-raised); color: var(--text-muted); border-color: var(--border);
+    }
+    .adv-action-btn.view:hover { border-color: var(--border-strong); color: var(--text); }
+
+    /* Inline edit form */
+    .adv-edit-form {
+      background: var(--surface);
+      border: 1.5px solid var(--orange-border);
+      border-left: 4px solid var(--orange-mid);
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+      margin-bottom: 12px;
+      animation: slideDown 0.22s var(--transition) both;
+    }
+    .adv-edit-title {
+      font-size: 13px; font-weight: 700; color: var(--orange); margin-bottom: 14px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .result-count {
+      font-size: 12px; color: var(--text-faint); font-family: 'DM Mono', monospace;
+      margin-bottom: 10px;
+    }
+  </style>
+</head>
+<body>
+
+<nav class="topnav">
+  <div class="nav-brand">
+    <span class="logo">Yadea</span>
+    <span class="location">Moratuwa</span>
+  </div>
+  <div class="nav-links">
+    <a href="dashboard.html"    class="nav-link">Dashboard</a>
+    <a href="advance.html"      class="nav-link active" id="nav-advance">Advance</a>
+    <a href="index.html"        class="nav-link">Shop</a>
+    <a href="shop-tracker.html" class="nav-link">Tracker</a>
+    <a href="invoice.html"      class="nav-link">Invoice</a>
+    <button class="theme-toggle" onclick="toggleTheme()" title="Toggle dark mode" style="margin-left:6px;"></button>
+    <button onclick="Auth.signOut()" style="background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.2);border-radius:var(--radius);padding:5px 11px;font-size:12px;font-weight:600;color:rgba(255,255,255,0.75);cursor:pointer;margin-left:4px;font-family:'DM Sans',sans-serif;transition:all 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.2)'" onmouseout="this.style.background='rgba(255,255,255,0.12)'">Sign out</button>
+  </div>
+</nav>
+
+<div class="page-wrap">
+  <div class="page-header">
+    <div class="page-header-left">
+      <div class="page-title">Advance payments</div>
+      <div class="page-subtitle">Record, filter, edit and manage advance bookings</div>
+    </div>
+    <button class="btn btn-primary btn-sm" onclick="toggleForm()">+ New advance</button>
+  </div>
+
+  <!-- New / Edit form -->
+  <div id="new-form-wrap" style="display:none;">
+    <div class="adv-edit-form">
+      <div class="adv-edit-title">
+        <span id="form-title">New advance record</span>
+        <button type="button" onclick="closeForm()" style="background:none;border:none;cursor:pointer;font-size:18px;color:var(--text-faint);line-height:1;">×</button>
+      </div>
+      <form id="advance-form" novalidate>
+        <input type="hidden" id="edit-id">
+        <div class="form-grid" style="margin-bottom:12px;">
+          <div class="form-group">
+            <label>Customer name <span class="req">*</span></label>
+            <input type="text" id="adv-name" placeholder="e.g. Kasun Perera" autocomplete="off">
+          </div>
+          <div class="form-group">
+            <label>Telephone 1 <span class="req">*</span></label>
+            <input type="tel" id="adv-tel1" placeholder="07X XXX XXXX" autocomplete="off">
+          </div>
+        </div>
+        <div class="form-grid" style="margin-bottom:12px;">
+          <div class="form-group">
+            <label>Telephone 2 <span class="hint">(optional)</span></label>
+            <input type="tel" id="adv-tel2" placeholder="07X XXX XXXX" autocomplete="off">
+          </div>
+          <div class="form-group">
+            <label>Purchase type <span class="req">*</span></label>
+            <select id="adv-type">
+              <option value="">Select…</option>
+              <option value="cash">Cash</option>
+              <option value="credit">Credit / Finance</option>
+            </select>
+          </div>
+        </div>
+        <div class="divider"></div>
+        <div class="form-grid" style="margin-bottom:12px;">
+          <div class="form-group">
+            <label>Bike model <span class="req">*</span></label>
+            <input type="text" id="adv-model" placeholder="e.g. Yadea G5 Pro" autocomplete="off">
+          </div>
+          <div class="form-group">
+            <label>Color <span class="req">*</span></label>
+            <input type="text" id="adv-color" placeholder="e.g. Pearl White" autocomplete="off">
+          </div>
+        </div>
+        <div class="form-grid" style="margin-bottom:12px;">
+          <div class="form-group">
+            <label>Motor number <span class="hint">(if known)</span></label>
+            <input type="text" id="adv-motor" placeholder="e.g. YDG5-20241" autocomplete="off">
+          </div>
+          <div class="form-group">
+            <label>Advance amount (LKR) <span class="req">*</span></label>
+            <input type="number" id="adv-amount" placeholder="e.g. 10000" min="0">
+          </div>
+        </div>
+        <div class="form-group" style="margin-bottom:12px;">
+          <label>Notes <span class="hint">(optional)</span></label>
+          <textarea id="adv-notes" rows="2" placeholder="Any relevant notes about the booking…"></textarea>
+        </div>
+        <div class="advance-notice" id="adv-notice">
+          ⏱ The advance payment is <strong>non-refundable</strong> and expires in <strong>48 hours</strong>.
+        </div>
+        <div style="display:flex;gap:10px;margin-top:14px;">
+          <button type="submit" id="adv-submit-btn" class="btn btn-primary" style="flex:1;">Record advance</button>
+          <button type="button" class="btn btn-secondary" onclick="closeForm()">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Reminders -->
+  <div id="list-reminders"></div>
+
+  <!-- Stats -->
+  <div class="stats-row" id="adv-stats"></div>
+
+  <!-- Status filter tabs -->
+  <div class="filter-tabs" style="margin-bottom:10px;">
+    <button class="filter-tab active" data-filter="all"       onclick="setFilter('all')">All</button>
+    <button class="filter-tab"        data-filter="active"    onclick="setFilter('active')">Active</button>
+    <button class="filter-tab"        data-filter="proceeded" onclick="setFilter('proceeded')">Proceeded</button>
+    <button class="filter-tab"        data-filter="expired"   onclick="setFilter('expired')">Expired</button>
+    <button class="filter-tab"        data-filter="cancelled" onclick="setFilter('cancelled')">Cancelled</button>
+  </div>
+
+  <!-- Search + filters -->
+  <div class="adv-filter-bar">
+    <input type="text" id="search-input" placeholder="Search by name or phone…" oninput="applyFilters()">
+    <select id="type-filter" onchange="applyFilters()">
+      <option value="">All types</option>
+      <option value="cash">Cash</option>
+      <option value="credit">Credit</option>
+    </select>
+    <span class="filter-label">From</span>
+    <input type="date" id="date-from" onchange="applyFilters()">
+    <span class="filter-label">To</span>
+    <input type="date" id="date-to" onchange="applyFilters()">
+    <button class="btn btn-secondary btn-sm" onclick="clearFilters()">Clear</button>
+  </div>
+
+  <div class="result-count" id="result-count"></div>
+  <div id="advance-list"></div>
+</div>
+
+<!-- Delete confirm modal -->
+<div class="modal-overlay hidden" id="delete-modal">
+  <div class="modal-box">
+    <div class="modal-title">Delete this advance record?</div>
+    <div class="modal-body" id="delete-modal-body"></div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeDeleteModal()">Cancel</button>
+      <button class="btn btn-red" onclick="confirmDelete()">Delete permanently</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-storage-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/store.js"></script>
+<script src="js/auth.js"></script>
+<script>
+  Auth.require();
+
+  let currentFilter = 'all';
+  let allAdvances   = [];
+  let formOpen      = false;
+  let editingId     = null;
+  let deleteTarget  = null;
+
+  // ── Form open/close ──────────────────────────────────────────────────────
+  function toggleForm() {
+    if (formOpen && !editingId) { closeForm(); return; }
+    editingId = null;
+    document.getElementById('form-title').textContent = 'New advance record';
+    document.getElementById('adv-submit-btn').textContent = 'Record advance';
+    document.getElementById('adv-notice').style.display = '';
+    document.getElementById('edit-id').value = '';
+    document.getElementById('advance-form').reset();
+    formOpen = true;
+    document.getElementById('new-form-wrap').style.display = 'block';
+    document.getElementById('new-form-wrap').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function closeForm() {
+    formOpen = false;
+    editingId = null;
+    document.getElementById('new-form-wrap').style.display = 'none';
+    document.getElementById('advance-form').reset();
+  }
+
+  function openEdit(id) {
+    const a = allAdvances.find(x => x.id === id);
+    if (!a) return;
+    editingId = id;
+    document.getElementById('form-title').textContent = 'Edit advance record';
+    document.getElementById('adv-submit-btn').textContent = 'Save changes';
+    document.getElementById('adv-notice').style.display = 'none';
+    document.getElementById('edit-id').value = id;
+    document.getElementById('adv-name').value  = a.name || '';
+    document.getElementById('adv-tel1').value  = a.tel1 || '';
+    document.getElementById('adv-tel2').value  = a.tel2 || '';
+    document.getElementById('adv-type').value  = a.purchaseType || '';
+    document.getElementById('adv-model').value = a.bikeModel || '';
+    document.getElementById('adv-color').value = a.bikeColor || '';
+    document.getElementById('adv-motor').value = a.motorNumber || '';
+    document.getElementById('adv-amount').value= a.advanceAmount || '';
+    document.getElementById('adv-notes').value = a.notes || '';
+    formOpen = true;
+    document.getElementById('new-form-wrap').style.display = 'block';
+    document.getElementById('new-form-wrap').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  // ── Delete modal ─────────────────────────────────────────────────────────
+  function openDeleteModal(id) {
+    const a = allAdvances.find(x => x.id === id);
+    if (!a) return;
+    deleteTarget = id;
+    document.getElementById('delete-modal-body').innerHTML =
+      `This will permanently delete the advance record for <strong>${a.name}</strong> (${Utils.formatMoney(a.advanceAmount)}). This cannot be undone.`;
+    document.getElementById('delete-modal').classList.remove('hidden');
+  }
+
+  function closeDeleteModal() {
+    document.getElementById('delete-modal').classList.add('hidden');
+    deleteTarget = null;
+  }
+
+  async function confirmDelete() {
+    if (!deleteTarget) return;
+    try {
+      await ADVANCES_COL.doc(deleteTarget).delete();
+      Utils.showToast('Record deleted', 'error');
+      closeDeleteModal();
+    } catch(e) {
+      Utils.showToast('Delete failed — check connection', 'error');
+    }
+  }
+
+  document.getElementById('delete-modal').addEventListener('click', e => {
+    if (e.target === e.currentTarget) closeDeleteModal();
+  });
+
+  // ── Filters ──────────────────────────────────────────────────────────────
+  function setFilter(f) {
+    currentFilter = f;
+    document.querySelectorAll('.filter-tab').forEach(t => t.classList.toggle('active', t.dataset.filter === f));
+    applyFilters();
+  }
+
+  function clearFilters() {
+    document.getElementById('search-input').value = '';
+    document.getElementById('type-filter').value  = '';
+    document.getElementById('date-from').value    = '';
+    document.getElementById('date-to').value      = '';
+    applyFilters();
+  }
+
+  function applyFilters() {
+    const search   = document.getElementById('search-input').value.trim().toLowerCase();
+    const typeF    = document.getElementById('type-filter').value;
+    const dateFrom = document.getElementById('date-from').value;
+    const dateTo   = document.getElementById('date-to').value;
+
+    let list = allAdvances;
+    if (currentFilter !== 'all') list = list.filter(a => a.status === currentFilter);
+    if (search) list = list.filter(a =>
+      (a.name || '').toLowerCase().includes(search) ||
+      (a.tel1 || '').includes(search) ||
+      (a.tel2 || '').includes(search)
+    );
+    if (typeF) list = list.filter(a => a.purchaseType === typeF);
+    if (dateFrom) list = list.filter(a => {
+      const d = AdvanceStore._toMs(a.createdAt);
+      return d >= new Date(dateFrom).getTime();
+    });
+    if (dateTo) list = list.filter(a => {
+      const d = AdvanceStore._toMs(a.createdAt);
+      return d <= new Date(dateTo + 'T23:59:59').getTime();
+    });
+
+    const count = document.getElementById('result-count');
+    count.textContent = list.length + ' record' + (list.length !== 1 ? 's' : '');
+    renderList(list);
+  }
+
+  // ── Status badge ─────────────────────────────────────────────────────────
+  function statusBadge(a) {
+    const hrs = AdvanceStore.hoursRemaining(a);
+    if (a.status === 'proceeded') return '<span class="badge badge-green">Proceeded</span>';
+    if (a.status === 'cancelled') return '<span class="badge badge-gray">Cancelled</span>';
+    if (a.status === 'expired' || hrs <= 0) return '<span class="badge badge-red">Expired</span>';
+    return '<span class="badge badge-amber">Active</span>';
+  }
+
+  // ── Render all (from snapshot) ────────────────────────────────────────────
+  function renderAll(advances) {
+    allAdvances = advances;
+
+    const attn = advances.filter(a => a.status === 'active' && (AdvanceStore.isExpired(a) || AdvanceStore.needsCallReminder(a)));
+    document.getElementById('nav-advance').innerHTML = attn.length > 0
+      ? 'Advance <span class="nav-dot"></span>' : 'Advance';
+
+    // Reminders
+    const reminders     = advances.filter(a => a.status === 'active' && AdvanceStore.needsCallReminder(a));
+    const expiredActive = advances.filter(a => AdvanceStore.isExpired(a));
+    let rHtml = '';
+    reminders.forEach(a => {
+      rHtml += `<div class="reminder-banner call"><span class="icon">📞</span>
+        Call reminder: <strong>${a.name}</strong> — ${Utils.formatCountdown(AdvanceStore.hoursRemaining(a))}.
+        <a href="advance-record.html?id=${a.id}" style="margin-left:8px;color:var(--amber);text-decoration:underline;">Open →</a></div>`;
+    });
+    expiredActive.forEach(a => {
+      rHtml += `<div class="reminder-banner expired-warn"><span class="icon">⚠️</span>
+        Expired: <strong>${a.name}</strong> — action needed.
+        <a href="advance-record.html?id=${a.id}" style="margin-left:8px;color:var(--red);text-decoration:underline;">Open →</a></div>`;
+    });
+    document.getElementById('list-reminders').innerHTML = rHtml;
+
+    // Stats
+    const active    = advances.filter(a => a.status === 'active').length;
+    const proceeded = advances.filter(a => a.status === 'proceeded').length;
+    const expired   = advances.filter(a => a.status === 'expired').length;
+    const cancelled = advances.filter(a => a.status === 'cancelled').length;
+    document.getElementById('adv-stats').innerHTML = `
+      <div class="stat-card"><div class="stat-label">Active</div><div class="stat-value" style="color:var(--amber);">${active}</div></div>
+      <div class="stat-card"><div class="stat-label">Proceeded</div><div class="stat-value" style="color:var(--green);">${proceeded}</div></div>
+      <div class="stat-card"><div class="stat-label">Expired</div><div class="stat-value" style="color:var(--red);">${expired}</div></div>
+      <div class="stat-card"><div class="stat-label">Cancelled</div><div class="stat-value" style="color:var(--text-muted);">${cancelled}</div></div>`;
+
+    applyFilters();
+  }
+
+  // ── Render list ───────────────────────────────────────────────────────────
+  function renderList(list) {
+    const container = document.getElementById('advance-list');
+    if (list.length === 0) {
+      container.innerHTML = `<div class="empty-state"><div class="icon">📭</div><div class="label">No records</div><div class="desc">Try adjusting your filters</div></div>`;
+      return;
+    }
+
+    container.innerHTML = list.map((a, i) => {
+      const hrs       = AdvanceStore.hoursRemaining(a);
+      const expired   = AdvanceStore.isExpired(a);
+      const warn      = a.status === 'active' && !expired && hrs <= 24;
+      const cardClass = expired ? 'expired' : warn ? 'warning' : a.status === 'proceeded' ? 'proceeded' : a.status === 'cancelled' ? 'cancelled' : '';
+      const callCount = (a.callLog || []).length;
+      const canEdit   = a.status === 'active' || a.status === 'expired';
+
+      return `
+        <div class="advance-card ${cardClass}" style="animation-delay:${i*0.03}s; cursor:default;">
+          <div class="advance-card-top">
+            <div class="advance-card-name">${a.name}</div>
+            <div class="advance-card-badges">
+              ${a.status==='active' ? `<span class="countdown-chip ${Utils.countdownClass(hrs)}">${Utils.formatCountdown(hrs)}</span>` : ''}
+              ${statusBadge(a)}
+              <span class="badge ${a.purchaseType==='cash'?'badge-blue':'badge-gray'}">${a.purchaseType}</span>
+            </div>
+          </div>
+          <div class="advance-card-meta">
+            <span>${a.bikeModel}${a.bikeColor?' · '+a.bikeColor:''}</span>
+            ${a.motorNumber?`<span class="mono" style="font-family:'DM Mono',monospace;font-size:11px;">${a.motorNumber}</span>`:''}
+            <span class="mono" style="font-family:'DM Mono',monospace;">${Utils.formatMoney(a.advanceAmount)}</span>
+            <span>${a.tel1}</span>
+          </div>
+          ${a.notes?`<div class="advance-card-note">${a.notes.substring(0,80)}${a.notes.length>80?'…':''}</div>`:''}
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);flex-wrap:wrap;gap:8px;">
+            <span style="font-size:11px;color:var(--text-faint);">
+              Recorded ${Utils.formatDate(a.createdAt)}
+              ${callCount>0?` · 📞 ${callCount} call log${callCount>1?'s':''}`:''}
+            </span>
+            <div style="display:flex;gap:6px;">
+              <a class="adv-action-btn view" href="advance-record.html?id=${a.id}">View →</a>
+              ${canEdit ? `<button class="adv-action-btn edit" onclick="event.stopPropagation();openEdit('${a.id}')">✏ Edit</button>` : ''}
+              <button class="adv-action-btn delete" onclick="event.stopPropagation();openDeleteModal('${a.id}')">✕ Delete</button>
+            </div>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  // ── Submit (new or edit) ──────────────────────────────────────────────────
+  document.getElementById('advance-form').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const name   = document.getElementById('adv-name').value.trim();
+    const tel1   = document.getElementById('adv-tel1').value.trim();
+    const type   = document.getElementById('adv-type').value;
+    const model  = document.getElementById('adv-model').value.trim();
+    const color  = document.getElementById('adv-color').value.trim();
+    const amount = document.getElementById('adv-amount').value;
+
+    if (!name)   { Utils.showToast('Customer name required', 'error'); return; }
+    if (!tel1)   { Utils.showToast('Telephone required', 'error');     return; }
+    if (!type)   { Utils.showToast('Select purchase type', 'error');   return; }
+    if (!model)  { Utils.showToast('Bike model required', 'error');    return; }
+    if (!color)  { Utils.showToast('Color required', 'error');         return; }
+    if (!amount) { Utils.showToast('Advance amount required', 'error');return; }
+
+    const btn = document.getElementById('adv-submit-btn');
+    btn.disabled = true;
+    btn.textContent = editingId ? 'Saving…' : 'Recording…';
+
+    const data = {
+      name, tel1,
+      tel2:          document.getElementById('adv-tel2').value.trim(),
+      purchaseType:  type,
+      bikeModel:     model,
+      bikeColor:     color,
+      motorNumber:   document.getElementById('adv-motor').value.trim(),
+      advanceAmount: parseInt(amount),
+      notes:         document.getElementById('adv-notes').value.trim()
+    };
+
+    try {
+      if (editingId) {
+        await AdvanceStore.update(editingId, data);
+        Utils.showToast('Record updated', 'success');
+      } else {
+        await AdvanceStore.add(data);
+        Utils.showToast('Advance recorded', 'success');
+      }
+      closeForm();
+    } catch(err) {
+      console.error(err);
+      Utils.showToast('Error saving — check connection', 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = editingId ? 'Save changes' : 'Record advance';
+    }
+  });
+
+  // ── Real-time listener ────────────────────────────────────────────────────
+  Utils.showLoading(document.getElementById('advance-list'), 'Connecting…');
+  AdvanceStore.onSnapshot(advances => renderAll(advances));
+</script>
+</body>
+</html>

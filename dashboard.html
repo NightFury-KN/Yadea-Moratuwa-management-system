@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard — Yadea Moratuwa</title>
+  <script src="js/theme.js"></script>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<nav class="topnav">
+  <div class="nav-brand">
+    <span class="logo">Yadea</span>
+    <span class="location">Moratuwa</span>
+  </div>
+  <div class="nav-links">
+    <a href="dashboard.html" class="nav-link active">Dashboard</a>
+    <a href="advance.html"   class="nav-link" id="nav-advance">Advance</a>
+    <a href="index.html"     class="nav-link">Shop</a>
+    <a href="shop-tracker.html" class="nav-link">Tracker</a>
+    <a href="invoice.html"   class="nav-link">Invoice</a>
+    <button class="theme-toggle" onclick="toggleTheme()" title="Toggle dark mode" style="margin-left:6px;"></button>
+    <button onclick="Auth.signOut()" style="background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.2);border-radius:var(--radius);padding:5px 11px;font-size:12px;font-weight:600;color:rgba(255,255,255,0.75);cursor:pointer;margin-left:4px;font-family:'DM Sans',sans-serif;transition:all 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.2)'" onmouseout="this.style.background='rgba(255,255,255,0.12)'">Sign out</button>
+  </div>
+</nav>
+
+<div class="page-wrap">
+  <div class="page-header">
+    <div class="page-header-left">
+      <div class="page-title">Dashboard</div>
+      <div class="page-subtitle" id="dash-date"></div>
+    </div>
+    <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--green);font-weight:600;padding-top:4px;">
+      <span style="width:8px;height:8px;border-radius:50%;background:var(--green);display:inline-block;animation:pulse 1.5s infinite;"></span>Live
+    </div>
+  </div>
+
+  <div class="stats-row" id="top-stats">
+    <div class="stat-card"><div class="stat-label">Loading</div><div class="stat-value">—</div></div>
+    <div class="stat-card"><div class="stat-label">Loading</div><div class="stat-value">—</div></div>
+    <div class="stat-card"><div class="stat-label">Loading</div><div class="stat-value">—</div></div>
+    <div class="stat-card"><div class="stat-label">Loading</div><div class="stat-value">—</div></div>
+  </div>
+
+  <div id="dash-reminders"></div>
+
+  <div class="dash-section-title">Advance payments — active</div>
+  <div id="dash-advance-active"></div>
+
+  <div class="dash-section-title">Pending invoice</div>
+  <div id="dash-pending-invoice"></div>
+
+  <div class="dash-section-title">Revenue summary</div>
+  <div id="dash-revenue"></div>
+
+  <div class="dash-section-title">Cancelled &amp; expired advances</div>
+  <div id="dash-cancelled"></div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-storage-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/store.js"></script>
+<script src="js/auth.js"></script>
+<script>
+  Auth.require();
+
+  let latestAdvances = [];
+  let latestRecords  = [];
+
+  document.getElementById('dash-date').textContent = new Date().toLocaleDateString('en-GB', {
+    weekday: 'long', day: '2-digit', month: 'long', year: 'numeric'
+  });
+
+  function statusBadge(s) {
+    const map = { active:'badge-amber', expired:'badge-red', proceeded:'badge-green', cancelled:'badge-gray' };
+    const labels = { active:'Active', expired:'Expired', proceeded:'Proceeded', cancelled:'Cancelled' };
+    return `<span class="badge ${map[s]||'badge-gray'}">${labels[s]||s}</span>`;
+  }
+
+  function render() {
+    const advances = latestAdvances;
+    const records  = latestRecords;
+
+    // Nav dot
+    const attn = advances.filter(a => a.status === 'active' && (AdvanceStore.isExpired(a) || AdvanceStore.needsCallReminder(a)));
+    document.getElementById('nav-advance').innerHTML = attn.length > 0
+      ? 'Advance <span class="nav-dot"></span>' : 'Advance';
+
+    // Stats
+    const activeAdv    = advances.filter(a => a.status === 'active');
+    const pendingInv   = records.filter(r => !r.invoiced);
+    const invoicedRec  = records.filter(r =>  r.invoiced);
+    const totalRev     = invoicedRec.reduce((s, r) => s + (r.totalPrice||0), 0);
+
+    document.getElementById('top-stats').innerHTML = `
+      <div class="stat-card ${attn.length>0?'highlight':''}">
+        <div class="stat-label">Active advances</div>
+        <div class="stat-value" style="color:var(--amber);">${activeAdv.length}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Pending invoice</div>
+        <div class="stat-value">${pendingInv.length}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Invoiced</div>
+        <div class="stat-value" style="color:var(--green);">${invoicedRec.length}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Revenue (invoiced)</div>
+        <div class="stat-value" style="font-size:15px;">${Utils.formatMoney(totalRev)}</div>
+      </div>`;
+
+    // Reminders
+    const reminders    = advances.filter(a => a.status === 'active' && AdvanceStore.needsCallReminder(a));
+    const expiredUnseen = advances.filter(a => AdvanceStore.isExpired(a));
+    let rHtml = '';
+    reminders.forEach(a => {
+      rHtml += `<div class="reminder-banner call"><span class="icon">📞</span>
+        Call reminder: <strong>${a.name}</strong> — advance expires in ${Utils.formatCountdown(AdvanceStore.hoursRemaining(a))}.
+        <a href="advance-record.html?id=${a.id}" style="margin-left:8px;color:var(--amber);text-decoration:underline;">Open record →</a></div>`;
+    });
+    expiredUnseen.forEach(a => {
+      rHtml += `<div class="reminder-banner expired-warn"><span class="icon">⚠️</span>
+        Advance expired: <strong>${a.name}</strong> — action needed.
+        <a href="advance-record.html?id=${a.id}" style="margin-left:8px;color:var(--red);text-decoration:underline;">Open record →</a></div>`;
+    });
+    document.getElementById('dash-reminders').innerHTML = rHtml;
+
+    // Active advances
+    if (activeAdv.length === 0) {
+      document.getElementById('dash-advance-active').innerHTML =
+        `<div style="font-size:13px;color:var(--text-faint);padding:10px 0 6px;">No active advance payments.</div>`;
+    } else {
+      document.getElementById('dash-advance-active').innerHTML = activeAdv.map(a => {
+        const hrs  = AdvanceStore.hoursRemaining(a);
+        const exp  = hrs <= 0;
+        const warn = !exp && hrs <= 24;
+        return `
+          <a class="advance-card ${exp?'expired':warn?'warning':''}" href="advance-record.html?id=${a.id}">
+            <div class="advance-card-top">
+              <div class="advance-card-name">${a.name}</div>
+              <div class="advance-card-badges">
+                <span class="countdown-chip ${Utils.countdownClass(hrs)}">${Utils.formatCountdown(hrs)}</span>
+                ${statusBadge(a.status)}
+              </div>
+            </div>
+            <div class="advance-card-meta">
+              <span>${a.bikeModel}${a.bikeColor?' · '+a.bikeColor:''}</span>
+              <span class="mono">${Utils.formatMoney(a.advanceAmount)}</span>
+              <span>${a.purchaseType}</span>
+              <span>${a.tel1}</span>
+            </div>
+          </a>`;
+      }).join('');
+    }
+
+    // Pending invoice
+    if (pendingInv.length === 0) {
+      document.getElementById('dash-pending-invoice').innerHTML =
+        `<div style="font-size:13px;color:var(--text-faint);padding:10px 0 6px;">All records invoiced.</div>`;
+    } else {
+      document.getElementById('dash-pending-invoice').innerHTML = pendingInv.map(r => `
+        <a class="record-card" href="record.html?id=${r.id}" style="margin-bottom:10px;">
+          <div class="record-card-top">
+            <div class="record-card-name">
+              ${r.name}
+              ${r.fromAdvance?'<span class="from-advance-tag" style="margin-left:8px;">from advance</span>':''}
+            </div>
+            <div style="display:flex;gap:6px;flex-shrink:0;">
+              <span class="badge ${r.type==='cash'?'badge-blue':'badge-gray'}">${r.type}</span>
+              <span class="badge badge-amber">Pending</span>
+            </div>
+          </div>
+          <div class="record-card-meta">
+            <span>${r.model}</span>
+            <span class="mono">${Utils.formatMoney(r.totalPrice)}</span>
+            <span>${Utils.formatDate(r.createdAt)}</span>
+          </div>
+        </a>`).join('');
+    }
+
+    // Revenue
+    const cashTotal    = invoicedRec.filter(r=>r.type==='cash').reduce((s,r)=>s+(r.totalPrice||0),0);
+    const creditTotal  = invoicedRec.filter(r=>r.type==='credit').reduce((s,r)=>s+(r.totalPrice||0),0);
+    const advanceHeld  = advances.filter(a=>a.status!=='cancelled').reduce((s,a)=>s+(a.advanceAmount||0),0);
+    document.getElementById('dash-revenue').innerHTML = `
+      <div class="stats-row cols-3">
+        <div class="stat-card"><div class="stat-label">Cash sales</div><div class="stat-value" style="font-size:15px;">${Utils.formatMoney(cashTotal)}</div></div>
+        <div class="stat-card"><div class="stat-label">Credit sales</div><div class="stat-value" style="font-size:15px;">${Utils.formatMoney(creditTotal)}</div></div>
+        <div class="stat-card"><div class="stat-label">Advances held</div><div class="stat-value" style="font-size:15px;color:var(--orange-mid);">${Utils.formatMoney(advanceHeld)}</div></div>
+      </div>`;
+
+    // Cancelled / expired
+    const closed = advances.filter(a => a.status === 'expired' || a.status === 'cancelled');
+    if (closed.length === 0) {
+      document.getElementById('dash-cancelled').innerHTML =
+        `<div style="font-size:13px;color:var(--text-faint);padding:10px 0 6px;">No cancelled or expired advances.</div>`;
+    } else {
+      document.getElementById('dash-cancelled').innerHTML = closed.map(a => `
+        <a class="advance-card cancelled" href="advance-record.html?id=${a.id}">
+          <div class="advance-card-top">
+            <div class="advance-card-name">${a.name}</div>
+            <div class="advance-card-badges">${statusBadge(a.status)}</div>
+          </div>
+          <div class="advance-card-meta">
+            <span>${a.bikeModel}${a.bikeColor?' · '+a.bikeColor:''}</span>
+            <span class="mono">${Utils.formatMoney(a.advanceAmount)}</span>
+            <span>${Utils.formatDate(a.createdAt)}</span>
+          </div>
+        </a>`).join('');
+    }
+  }
+
+  // ── Real-time listeners ────────────────────────────────────────────────────
+  AdvanceStore.onSnapshot(advances => {
+    latestAdvances = advances;
+    render();
+  });
+
+  Store.onSnapshot(records => {
+    latestRecords = records;
+    render();
+  });
+</script>
+</body>
+</html>
