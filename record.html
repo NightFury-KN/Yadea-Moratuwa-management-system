@@ -9,21 +9,6 @@
 </head>
 <body>
 
-<nav class="topnav">
-  <div class="nav-brand">
-    <span class="logo">Yadea</span>
-    <span class="location">Moratuwa</span>
-  </div>
-  <div class="nav-links">
-    <a href="dashboard.html" class="nav-link">Dashboard</a>
-    <a href="advance.html"   class="nav-link" id="nav-advance">Advance</a>
-    <a href="index.html"     class="nav-link">Shop</a>
-    <a href="shop-tracker.html" class="nav-link">Tracker</a>
-    <a href="invoice.html"      class="nav-link active">Invoice</a>
-    <button class="theme-toggle" onclick="toggleTheme()" title="Toggle dark mode" style="margin-left:6px;"></button>
-    <button onclick="Auth.signOut()" style="background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.2);border-radius:var(--radius);padding:5px 11px;font-size:12px;font-weight:600;color:rgba(255,255,255,0.75);cursor:pointer;margin-left:4px;font-family:'DM Sans',sans-serif;transition:all 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.2)'" onmouseout="this.style.background='rgba(255,255,255,0.12)'">Sign out</button>
-  </div>
-</nav>
 
 <div class="page-wrap">
   <a href="invoice.html" class="back-link">← Back to records</a>
@@ -41,6 +26,7 @@
 <script src="js/firebase-config.js"></script>
 <script src="js/store.js"></script>
 <script src="js/auth.js"></script>
+<script src="js/sidebar.js"></script>
 <script>
   Auth.require();
 
@@ -83,11 +69,30 @@
       <div class="data-item"><div class="lbl">Down payment</div><div class="val mono">${Utils.formatMoney(r.downpayment)}</div></div>
       <div class="data-item"><div class="lbl">PO number</div><div class="val mono">${r.poNum||'—'}</div></div>` : '';
 
-    const notesBlock = r.notes ? `
+    const remarkEntries = (r.remarkLog || []).slice().reverse().map(e =>
+      `<div style="padding:8px 12px;background:var(--surface-raised);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:6px;">
+        <div style="font-size:10px;color:var(--text-faint);font-family:'DM Mono',monospace;margin-bottom:3px;">${Utils.formatDateTime(e.at)}</div>
+        <div style="font-size:13px;">${e.note}</div>
+      </div>`).join('');
+
+    const notesBlock = `
       <div class="card section-notes">
-        <div class="card-title">Notes</div>
-        <p style="font-size:14px;line-height:1.65;white-space:pre-wrap;">${r.notes}</p>
-      </div>` : '';
+        <div class="card-title" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+          <span>Remarks</span>
+        </div>
+        <div style="margin-bottom:14px;">
+          <div style="font-size:10px;font-weight:700;letter-spacing:0.07em;text-transform:uppercase;color:var(--text-faint);margin-bottom:6px;">Main note</div>
+          <textarea id="main-note-input" rows="3" style="width:100%;font-size:13px;" placeholder="Add or edit the main note…">${r.notes||''}</textarea>
+          <button class="btn btn-secondary btn-sm" onclick="saveMainNote()" style="margin-top:6px;">Save note</button>
+        </div>
+        <div class="divider"></div>
+        <div style="font-size:10px;font-weight:700;letter-spacing:0.07em;text-transform:uppercase;color:var(--text-faint);margin-bottom:8px;">Add remark entry</div>
+        <div style="display:flex;gap:8px;margin-bottom:14px;">
+          <textarea id="remark-entry-input" rows="2" style="flex:1;font-size:13px;min-height:56px;" placeholder="Add a timestamped remark…"></textarea>
+          <button class="btn btn-secondary btn-sm" onclick="addRemarkEntry()" style="align-self:flex-end;height:38px;">Add</button>
+        </div>
+        ${remarkEntries ? `<div style="font-size:10px;font-weight:700;letter-spacing:0.07em;text-transform:uppercase;color:var(--text-faint);margin-bottom:8px;">Remark history</div>${remarkEntries}` : ''}
+      </div>`;
 
     // Info sheet — show download link if URL available
     const sheetBlock = r.infoSheetUrl
@@ -148,7 +153,34 @@
         </div>
       </div>
 
-      ${notesBlock}
+      <!-- Remarks card — always editable -->
+      <div class="card section-notes" id="remarks-card">
+        <div class="card-title">Remarks &amp; notes</div>
+        <div class="remarks-section">
+          <div class="remarks-main-edit">
+            <textarea id="main-notes-ta" placeholder="Main notes about this purchase…">${r.notes || ''}</textarea>
+            <div class="remarks-save-row">
+              <button class="btn btn-secondary btn-sm" onclick="saveMainNotes()">Save notes</button>
+              <span class="saved-hint" id="notes-saved-hint">✓ Saved</span>
+            </div>
+          </div>
+          ${(r.remarkLog && r.remarkLog.length > 0) ? `
+            <div class="remarks-divider">Remark log</div>
+            <div id="remark-log-list">
+              ${[...(r.remarkLog||[])].reverse().map(e => \`
+                <div class="remark-log-entry">
+                  <div class="remark-time">\${Utils.formatDateTime(e.at)}</div>
+                  <div class="remark-text">\${e.text}</div>
+                </div>\`).join('')}
+            </div>
+          ` : '<div id="remark-log-list"></div>'}
+          <div class="remarks-divider">Add remark</div>
+          <div class="add-remark-row">
+            <textarea id="new-remark-ta" placeholder="Add a timestamped remark or update…"></textarea>
+            <button class="btn btn-amber btn-sm" onclick="addRemark()" style="align-self:flex-end;height:38px;">Add</button>
+          </div>
+        </div>
+      </div>
 
       <div class="card section-docs">
         <div class="card-title">Customer information sheet</div>
@@ -316,7 +348,56 @@
     const val = document.getElementById('invoice-num-input').value.trim();
     await save('invoiceNumber', val);
   }
-  async function save(field, value) {
+  async function saveMainNote() {
+    const val = document.getElementById('main-note-input').value.trim();
+    try {
+      await Store.update(id, { notes: val });
+      R = await Store.getById(id);
+      Utils.showToast('Note saved', 'success');
+    } catch(e) { Utils.showToast('Save failed', 'error'); }
+  }
+
+  async function addRemarkEntry() {
+    const note = document.getElementById('remark-entry-input').value.trim();
+    if (!note) { Utils.showToast('Write something first', 'error'); return; }
+    try {
+      const entry = { at: new Date().toISOString(), note };
+      await RECORDS_COL.doc(id).update({
+        remarkLog: firebase.firestore.FieldValue.arrayUnion(entry),
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+      R = await Store.getById(id);
+      document.getElementById('remark-entry-input').value = '';
+      Utils.showToast('Remark added', 'success');
+      render();
+    } catch(e) { Utils.showToast('Save failed', 'error'); }
+  }
+
+    async function saveMainNotes() {
+    const val = document.getElementById('main-notes-ta').value.trim();
+    try {
+      await Store.update(id, { notes: val });
+      R = await Store.getById(id);
+      const hint = document.getElementById('notes-saved-hint');
+      hint.classList.add('show');
+      setTimeout(() => hint.classList.remove('show'), 2000);
+    } catch(e) { Utils.showToast('Save failed', 'error'); }
+  }
+
+  async function addRemark() {
+    const ta = document.getElementById('new-remark-ta');
+    const text = ta.value.trim();
+    if (!text) { Utils.showToast('Write something first', 'error'); return; }
+    try {
+      await Store.addRemark(id, text);
+      R = await Store.getById(id);
+      ta.value = '';
+      Utils.showToast('Remark added', 'success');
+      render();
+    } catch(e) { Utils.showToast('Save failed', 'error'); }
+  }
+
+    async function save(field, value) {
     try {
       await Store.update(id, { [field]: value });
       R = await Store.getById(id);

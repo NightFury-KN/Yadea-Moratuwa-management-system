@@ -93,6 +93,15 @@ const AdvanceStore = {
     await ADVANCES_COL.doc(id).delete();
   },
 
+  async addRemark(id, text) {
+    const entry = { at: new Date().toISOString(), text };
+    await ADVANCES_COL.doc(id).update({
+      remarkLog: firebase.firestore.FieldValue.arrayUnion(entry),
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    return this.getById(id);
+  },
+
   // Real-time listener for advances
   onSnapshot(callback) {
     return ADVANCES_COL.orderBy('createdAt', 'desc').onSnapshot(snap => {
@@ -150,6 +159,114 @@ const FileStore = {
     return this.upload(file, path);
   }
 };
+
+// ── BIKE MODELS (catalogue) ──────────────────────────────────────────────────
+const BikeModelStore = {
+  async getAll() {
+    const snap = await BIKE_MODELS_COL.orderBy('name', 'asc').get();
+    return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  },
+  async add(data) {
+    data.createdAt = firebase.firestore.FieldValue.serverTimestamp();
+    const ref = await BIKE_MODELS_COL.add(data);
+    const snap = await ref.get();
+    return { id: snap.id, ...snap.data() };
+  },
+  async update(id, changes) {
+    changes.updatedAt = firebase.firestore.FieldValue.serverTimestamp();
+    await BIKE_MODELS_COL.doc(id).update(changes);
+    const snap = await BIKE_MODELS_COL.doc(id).get();
+    return { id: snap.id, ...snap.data() };
+  },
+  async delete(id) { await BIKE_MODELS_COL.doc(id).delete(); },
+  async getById(id) {
+    const snap = await BIKE_MODELS_COL.doc(id).get();
+    if (!snap.exists) return null;
+    return { id: snap.id, ...snap.data() };
+  },
+  onSnapshot(callback) {
+    return BIKE_MODELS_COL.orderBy('name', 'asc').onSnapshot(snap => {
+      callback(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    });
+  }
+};
+
+// ── STOCK UNITS ───────────────────────────────────────────────────────────────
+const StockStore = {
+  STATUS: {
+    AVAILABLE:    'available',
+    BOOKED:       'booked',
+    INVOICED:     'invoiced',
+    TRANSFERRED:  'transferred',
+    HOLD:         'hold'
+  },
+
+  async getAll() {
+    const snap = await STOCK_UNITS_COL.orderBy('createdAt', 'desc').get();
+    return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  },
+  async getByModel(modelId) {
+    const snap = await STOCK_UNITS_COL.where('modelId', '==', modelId).orderBy('createdAt', 'desc').get();
+    return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  },
+  async getAvailable() {
+    const snap = await STOCK_UNITS_COL.where('status', '==', 'available').orderBy('createdAt', 'desc').get();
+    return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  },
+  async add(data) {
+    data.status    = data.status || 'available';
+    data.remarkLog = [];
+    data.createdAt = firebase.firestore.FieldValue.serverTimestamp();
+    data.updatedAt = firebase.firestore.FieldValue.serverTimestamp();
+    const ref = await STOCK_UNITS_COL.add(data);
+    const snap = await ref.get();
+    return { id: snap.id, ...snap.data() };
+  },
+  async update(id, changes) {
+    changes.updatedAt = firebase.firestore.FieldValue.serverTimestamp();
+    await STOCK_UNITS_COL.doc(id).update(changes);
+    const snap = await STOCK_UNITS_COL.doc(id).get();
+    return { id: snap.id, ...snap.data() };
+  },
+  async delete(id) { await STOCK_UNITS_COL.doc(id).delete(); },
+  async getById(id) {
+    const snap = await STOCK_UNITS_COL.doc(id).get();
+    if (!snap.exists) return null;
+    return { id: snap.id, ...snap.data() };
+  },
+  async addRemark(id, text) {
+    const entry = { at: new Date().toISOString(), text };
+    await STOCK_UNITS_COL.doc(id).update({
+      remarkLog: firebase.firestore.FieldValue.arrayUnion(entry),
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    return this.getById(id);
+  },
+  async transferOut(id, toLocation, remarks) {
+    await STOCK_UNITS_COL.doc(id).update({
+      status: 'transferred',
+      transferredTo: toLocation,
+      transferredAt: new Date().toISOString(),
+      transferRemarks: remarks || '',
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    return this.getById(id);
+  },
+  onSnapshot(callback) {
+    return STOCK_UNITS_COL.orderBy('createdAt', 'desc').onSnapshot(snap => {
+      callback(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    });
+  },
+  statusLabel(s) {
+    const map = { available:'Available', booked:'Booked', invoiced:'Sold', transferred:'Transferred', hold:'Hold' };
+    return map[s] || s;
+  },
+  statusBadgeClass(s) {
+    const map = { available:'badge-green', booked:'badge-amber', invoiced:'badge-blue', transferred:'badge-gray', hold:'badge-red' };
+    return map[s] || 'badge-gray';
+  }
+};
+
 
 // ── UTILS ─────────────────────────────────────────────────────────────────────
 const Utils = {

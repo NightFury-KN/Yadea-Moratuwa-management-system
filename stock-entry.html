@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Stock Entry — Yadea Moratuwa</title>
+  <script src="js/theme.js"></script>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+
+<div class="page-wrap">
+  <a href="inventory.html" class="back-link">← Back to inventory</a>
+
+  <div class="page-header">
+    <div class="page-header-left">
+      <div class="page-title">Add stock unit</div>
+      <div class="page-subtitle">Record a new bike entering stock</div>
+    </div>
+  </div>
+
+  <form id="stock-form" novalidate>
+
+    <div class="card section-bike">
+      <div class="card-title">Bike</div>
+      <div class="form-grid" style="margin-bottom:14px;">
+        <div class="form-group">
+          <label>Model <span class="req">*</span></label>
+          <select id="model-select" onchange="onModelChange()">
+            <option value="">Select model…</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Color <span class="req">*</span></label>
+          <select id="color-select" disabled>
+            <option value="">Select model first</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-grid" style="margin-bottom:14px;">
+        <div class="form-group">
+          <label>Motor number <span class="req">*</span></label>
+          <input type="text" id="motor-number" placeholder="e.g. YDG5-20241" autocomplete="off">
+        </div>
+        <div class="form-group">
+          <label>Chassis number</label>
+          <input type="text" id="chassis-number" placeholder="e.g. CHS-20241" autocomplete="off">
+        </div>
+      </div>
+      <div class="form-group" style="margin-bottom:14px;">
+        <label>Date received</label>
+        <input type="date" id="date-received" style="width:200px;">
+      </div>
+    </div>
+
+    <div class="card section-notes">
+      <div class="card-title">Source</div>
+      <div style="margin-bottom:14px;">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.07em;color:var(--text-faint);margin-bottom:10px;">Where did this bike come from?</div>
+        <div class="radio-group" style="flex-direction:row;gap:10px;">
+          <label class="radio-label" id="source-company-label">
+            <input type="radio" name="source" value="company" checked onchange="onSourceChange()">
+            🏭 Company delivery
+          </label>
+          <label class="radio-label" id="source-branch-label">
+            <input type="radio" name="source" value="branch" onchange="onSourceChange()">
+            ↗ Branch transfer
+          </label>
+        </div>
+      </div>
+      <div class="form-group" id="branch-field" style="display:none;margin-bottom:14px;">
+        <label>From branch <span class="req">*</span></label>
+        <input type="text" id="source-branch" placeholder="e.g. Yadea Colombo 3">
+      </div>
+      <div class="form-group">
+        <label>Source remarks <span class="hint">(optional)</span></label>
+        <textarea id="source-remarks" rows="2" placeholder="Delivery note number, condition notes, etc."></textarea>
+      </div>
+    </div>
+
+    <button type="submit" id="submit-btn" class="btn btn-primary btn-full" style="height:46px;font-size:15px;">
+      Add to stock →
+    </button>
+
+  </form>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-storage-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/store.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/sidebar.js"></script>
+<script>
+  Auth.require();
+
+  let allModels = [];
+
+  async function boot() {
+    allModels = await BikeModelStore.getAll();
+    const sel = document.getElementById('model-select');
+    allModels.forEach(m => {
+      const opt = document.createElement('option');
+      opt.value = m.id; opt.textContent = m.name;
+      sel.appendChild(opt);
+    });
+    // Set today as default date
+    document.getElementById('date-received').value = new Date().toISOString().split('T')[0];
+  }
+
+  function onModelChange() {
+    const modelId = document.getElementById('model-select').value;
+    const colorSel = document.getElementById('color-select');
+    colorSel.innerHTML = '<option value="">Select color…</option>';
+    colorSel.disabled = !modelId;
+    if (!modelId) return;
+    const model = allModels.find(m => m.id === modelId);
+    (model?.colors || []).forEach(c => {
+      const opt = document.createElement('option');
+      opt.value = c; opt.textContent = c;
+      colorSel.appendChild(opt);
+    });
+  }
+
+  function onSourceChange() {
+    const val = document.querySelector('input[name="source"]:checked').value;
+    document.getElementById('branch-field').style.display = val === 'branch' ? '' : 'none';
+  }
+
+  document.getElementById('stock-form').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const modelId = document.getElementById('model-select').value;
+    const color   = document.getElementById('color-select').value;
+    const motor   = document.getElementById('motor-number').value.trim();
+    const source  = document.querySelector('input[name="source"]:checked').value;
+    const branch  = document.getElementById('source-branch').value.trim();
+
+    if (!modelId) { Utils.showToast('Select a model', 'error'); return; }
+    if (!color)   { Utils.showToast('Select a color', 'error');  return; }
+    if (!motor)   { Utils.showToast('Motor number is required', 'error'); return; }
+    if (source === 'branch' && !branch) { Utils.showToast('Enter source branch', 'error'); return; }
+
+    const btn = document.getElementById('submit-btn');
+    btn.disabled = true; btn.textContent = 'Saving…';
+
+    try {
+      const model = allModels.find(m => m.id === modelId);
+      await StockStore.add({
+        modelId,
+        modelName:     model?.name || '',
+        colorName:     color,
+        motorNumber:   motor,
+        chassisNumber: document.getElementById('chassis-number').value.trim(),
+        dateReceived:  document.getElementById('date-received').value,
+        source,
+        sourceBranch:  source === 'branch' ? branch : '',
+        sourceRemarks: document.getElementById('source-remarks').value.trim(),
+        status:        'available',
+        linkedAdvanceId: '',
+        linkedRecordId:  ''
+      });
+      Utils.showToast('Added to stock', 'success');
+      this.reset();
+      document.getElementById('color-select').disabled = true;
+      document.getElementById('color-select').innerHTML = '<option value="">Select model first</option>';
+      document.getElementById('branch-field').style.display = 'none';
+      document.getElementById('date-received').value = new Date().toISOString().split('T')[0];
+    } catch(err) {
+      Utils.showToast('Error saving — check connection', 'error');
+    } finally {
+      btn.disabled = false; btn.textContent = 'Add to stock →';
+    }
+  });
+
+  boot();
+</script>
+</body>
+</html>

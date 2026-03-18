@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bike Models — Yadea Moratuwa</title>
+  <script src="js/theme.js"></script>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .model-card {
+      background: var(--surface); border: 1.5px solid var(--border);
+      border-left: 4px solid var(--teal-mid);
+      border-radius: var(--radius-lg); padding: 18px 20px;
+      margin-bottom: 12px; box-shadow: var(--shadow);
+      animation: fadeUp 0.25s both;
+    }
+    .model-card-top {
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+    }
+    .model-name { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+    .model-price { font-size: 13px; font-family: 'DM Mono', monospace; color: var(--text-muted); }
+    .model-promo {
+      font-size: 11px; color: var(--orange); background: var(--orange-bg);
+      border: 1px solid var(--orange-border); border-radius: 20px;
+      padding: 2px 9px; font-weight: 600; margin-top: 5px; display: inline-block;
+    }
+    .color-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+    .color-tag {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 600;
+      background: var(--teal-bg2); color: var(--teal); border: 1.5px solid var(--teal-border);
+    }
+    .color-tag .rm { cursor: pointer; opacity: 0.6; font-size: 13px; line-height: 1; }
+    .color-tag .rm:hover { opacity: 1; color: var(--red); }
+
+    .color-add-row { display: flex; gap: 8px; margin-top: 8px; }
+    .color-add-row input { flex: 1; height: 34px; font-size: 13px; }
+  </style>
+</head>
+<body>
+
+
+<div class="page-wrap">
+  <div class="page-header">
+    <div class="page-header-left">
+      <div class="page-title">Bike models</div>
+      <div class="page-subtitle">Manage your catalogue — models, colors, prices</div>
+    </div>
+    <button class="btn btn-primary btn-sm" onclick="toggleAddForm()">+ New model</button>
+  </div>
+
+  <!-- Add / edit form -->
+  <div id="model-form-wrap" style="display:none;">
+    <div class="card section-vehicle">
+      <div class="card-title" id="form-title">New bike model</div>
+      <input type="hidden" id="edit-model-id">
+      <div class="form-grid" style="margin-bottom:12px;">
+        <div class="form-group">
+          <label>Model name <span class="req">*</span></label>
+          <input type="text" id="model-name-input" placeholder="e.g. Yadea T5L" autocomplete="off">
+        </div>
+        <div class="form-group">
+          <label>Base price (LKR)</label>
+          <input type="number" id="model-price-input" placeholder="e.g. 185000" min="0">
+        </div>
+      </div>
+      <div class="form-group" style="margin-bottom:12px;">
+        <label>Promo / discount notes <span class="hint">(optional)</span></label>
+        <input type="text" id="model-promo-input" placeholder="e.g. 5% off until Dec 2024">
+      </div>
+      <div class="form-group" style="margin-bottom:6px;">
+        <label>Colors available</label>
+      </div>
+      <div class="color-tags" id="color-tag-list"></div>
+      <div class="color-add-row">
+        <input type="text" id="color-input" placeholder="Add a color (e.g. Pearl White)" onkeydown="if(event.key==='Enter'){event.preventDefault();addColor();}">
+        <button class="btn btn-secondary btn-sm" onclick="addColor()">Add</button>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:16px;">
+        <button class="btn btn-primary" id="model-save-btn" onclick="saveModel()" style="flex:1;">Save model</button>
+        <button class="btn btn-secondary" onclick="closeModelForm()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="model-list"></div>
+</div>
+
+<!-- Delete confirm -->
+<div class="modal-overlay hidden" id="delete-modal">
+  <div class="modal-box">
+    <div class="modal-title">Delete this model?</div>
+    <div class="modal-body" id="delete-modal-body"></div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeDeleteModal()">Cancel</button>
+      <button class="btn btn-red" onclick="confirmDeleteModel()">Delete</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-storage-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/store.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/sidebar.js"></script>
+<script>
+  Auth.require();
+
+  let editingColors = [];
+  let editingId     = null;
+  let deleteTarget  = null;
+
+  function toggleAddForm() {
+    editingId = null; editingColors = [];
+    document.getElementById('form-title').textContent = 'New bike model';
+    document.getElementById('model-save-btn').textContent = 'Save model';
+    document.getElementById('edit-model-id').value = '';
+    document.getElementById('model-name-input').value = '';
+    document.getElementById('model-price-input').value = '';
+    document.getElementById('model-promo-input').value = '';
+    renderColorTags();
+    const wrap = document.getElementById('model-form-wrap');
+    wrap.style.display = wrap.style.display === 'none' ? 'block' : 'none';
+  }
+
+  function closeModelForm() {
+    document.getElementById('model-form-wrap').style.display = 'none';
+    editingId = null; editingColors = [];
+  }
+
+  function openEdit(model) {
+    editingId = model.id; editingColors = [...(model.colors||[])];
+    document.getElementById('form-title').textContent = 'Edit model';
+    document.getElementById('model-save-btn').textContent = 'Save changes';
+    document.getElementById('edit-model-id').value = model.id;
+    document.getElementById('model-name-input').value = model.name || '';
+    document.getElementById('model-price-input').value = model.basePrice || '';
+    document.getElementById('model-promo-input').value = model.promoNotes || '';
+    renderColorTags();
+    document.getElementById('model-form-wrap').style.display = 'block';
+    document.getElementById('model-form-wrap').scrollIntoView({ behavior:'smooth', block:'start' });
+  }
+
+  function addColor() {
+    const input = document.getElementById('color-input');
+    const val = input.value.trim();
+    if (!val) return;
+    if (editingColors.includes(val)) { Utils.showToast('Color already added', 'error'); return; }
+    editingColors.push(val);
+    input.value = '';
+    renderColorTags();
+  }
+
+  function removeColor(c) {
+    editingColors = editingColors.filter(x => x !== c);
+    renderColorTags();
+  }
+
+  function renderColorTags() {
+    document.getElementById('color-tag-list').innerHTML = editingColors.map(c =>
+      `<span class="color-tag">${c}<span class="rm" onclick="removeColor('${c}')">×</span></span>`
+    ).join('');
+  }
+
+  async function saveModel() {
+    const name = document.getElementById('model-name-input').value.trim();
+    if (!name) { Utils.showToast('Model name is required', 'error'); return; }
+    const btn = document.getElementById('model-save-btn');
+    btn.disabled = true; btn.textContent = 'Saving…';
+    try {
+      const data = {
+        name,
+        basePrice:  parseInt(document.getElementById('model-price-input').value) || 0,
+        promoNotes: document.getElementById('model-promo-input').value.trim(),
+        colors:     editingColors
+      };
+      if (editingId) await BikeModelStore.update(editingId, data);
+      else await BikeModelStore.add(data);
+      Utils.showToast(editingId ? 'Model updated' : 'Model added', 'success');
+      closeModelForm();
+    } catch(e) { Utils.showToast('Save failed', 'error'); }
+    finally { btn.disabled = false; btn.textContent = editingId ? 'Save changes' : 'Save model'; }
+  }
+
+  function openDeleteModal(model) {
+    deleteTarget = model.id;
+    document.getElementById('delete-modal-body').innerHTML = `Delete <strong>${model.name}</strong>? This won't delete existing stock units, just the model entry.`;
+    document.getElementById('delete-modal').classList.remove('hidden');
+  }
+  function closeDeleteModal() { document.getElementById('delete-modal').classList.add('hidden'); deleteTarget = null; }
+  async function confirmDeleteModel() {
+    try {
+      await BikeModelStore.delete(deleteTarget);
+      Utils.showToast('Model deleted', 'error');
+      closeDeleteModal();
+    } catch(e) { Utils.showToast('Delete failed', 'error'); }
+  }
+  document.getElementById('delete-modal').addEventListener('click', e => { if(e.target===e.currentTarget) closeDeleteModal(); });
+
+  // Render list
+  BikeModelStore.onSnapshot(models => {
+    const list = document.getElementById('model-list');
+    if (models.length === 0) {
+      list.innerHTML = `<div class="empty-state"><div class="icon">🏍</div><div class="label">No models yet</div><div class="desc">Add your first bike model above</div></div>`;
+      return;
+    }
+    list.innerHTML = models.map((m, i) => `
+      <div class="model-card" style="animation-delay:${i*0.05}s">
+        <div class="model-card-top">
+          <div>
+            <div class="model-name">${m.name}</div>
+            ${m.basePrice ? `<div class="model-price">${Utils.formatMoney(m.basePrice)}</div>` : ''}
+            ${m.promoNotes ? `<div class="model-promo">🏷 ${m.promoNotes}</div>` : ''}
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button class="btn btn-secondary btn-sm" onclick='openEdit(${JSON.stringify(m)})'>✏ Edit</button>
+            <button class="btn btn-secondary btn-sm" style="color:var(--red);border-color:var(--red-border);" onclick='openDeleteModal(${JSON.stringify(m)})'>✕</button>
+          </div>
+        </div>
+        <div class="color-tags">
+          ${(m.colors||[]).map(c => `<span class="color-tag">${c}</span>`).join('') || '<span style="font-size:12px;color:var(--text-faint);">No colors set</span>'}
+        </div>
+      </div>`).join('');
+  });
+</script>
+</body>
+</html>

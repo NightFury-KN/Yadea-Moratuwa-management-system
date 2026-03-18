@@ -9,21 +9,6 @@
 </head>
 <body>
 
-<nav class="topnav">
-  <div class="nav-brand">
-    <span class="logo">Yadea</span>
-    <span class="location">Moratuwa</span>
-  </div>
-  <div class="nav-links">
-    <a href="dashboard.html"    class="nav-link">Dashboard</a>
-    <a href="advance.html"      class="nav-link" id="nav-advance">Advance</a>
-    <a href="index.html"        class="nav-link active">Shop</a>
-    <a href="shop-tracker.html" class="nav-link">Tracker</a>
-    <a href="invoice.html"      class="nav-link">Invoice</a>
-    <button class="theme-toggle" onclick="toggleTheme()" title="Toggle dark mode" style="margin-left:6px;"></button>
-    <button onclick="Auth.signOut()" style="background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.2);border-radius:var(--radius);padding:5px 11px;font-size:12px;font-weight:600;color:rgba(255,255,255,0.75);cursor:pointer;margin-left:4px;font-family:'DM Sans',sans-serif;transition:all 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.2)'" onmouseout="this.style.background='rgba(255,255,255,0.12)'">Sign out</button>
-  </div>
-</nav>
 
 <div class="page-wrap">
 
@@ -158,22 +143,35 @@
     <!-- Vehicle -->
     <div class="card section-vehicle">
       <div class="card-title">Vehicle</div>
-      <div class="form-grid cols-1" style="margin-bottom:14px;">
+      <div class="form-grid" style="margin-bottom:14px;">
         <div class="form-group">
-          <label>Model name <span class="req">*</span></label>
-          <input type="text" id="model-name" placeholder="e.g. Yadea G5 Pro" autocomplete="off">
+          <label>Bike model <span class="req">*</span></label>
+          <select id="inv-model-select" onchange="onInvModelChange()">
+            <option value="">Select model…</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Color <span class="req">*</span></label>
+          <select id="inv-color-select" onchange="onInvColorChange()" disabled>
+            <option value="">Select model first</option>
+          </select>
         </div>
       </div>
-      <div class="form-grid" style="opacity:0.35;pointer-events:none;">
+      <div class="form-grid" style="margin-bottom:14px;">
         <div class="form-group">
-          <label>Motor number <span class="hint">(coming soon)</span></label>
-          <input type="text" disabled placeholder="Not available yet">
+          <label>Motor number <span class="req">*</span></label>
+          <select id="inv-motor-select" onchange="onInvMotorChange()" disabled>
+            <option value="">Select color first</option>
+          </select>
         </div>
         <div class="form-group">
-          <label>Chassis number <span class="hint">(coming soon)</span></label>
-          <input type="text" disabled placeholder="Not available yet">
+          <label>Chassis number <span class="hint">(auto-filled)</span></label>
+          <input type="text" id="chassis-display" placeholder="—" readonly style="opacity:0.7;cursor:default;">
         </div>
       </div>
+      <!-- Hidden fields for submission -->
+      <input type="hidden" id="model-name" value="">
+      <input type="hidden" id="selected-stock-unit-id" value="">
     </div>
 
     <!-- Payment -->
@@ -262,6 +260,7 @@
 <script src="js/firebase-config.js"></script>
 <script src="js/store.js"></script>
 <script src="js/auth.js"></script>
+<script src="js/sidebar.js"></script>
 <script>
   Auth.require();
 
@@ -285,6 +284,7 @@
       if (type) { document.getElementById('purchase-type').value = type; onTypeChange(); }
     }
     checkAdvanceAlert();
+  loadInventory();
   });
 
   async function checkAdvanceAlert() {
@@ -311,6 +311,107 @@
         warn.classList.remove('show');
       }
     } catch(e) {}
+  }
+
+
+  // ── Inventory dropdowns ───────────────────────────────────────────────────
+  let allInvModels = [];
+  let allInvUnits  = [];
+
+  async function loadInventory() {
+    [allInvModels, allInvUnits] = await Promise.all([
+      BikeModelStore.getAll(),
+      StockStore.getAvailable()
+    ]);
+    const sel = document.getElementById('inv-model-select');
+    allInvModels.forEach(m => {
+      const opt = document.createElement('option');
+      opt.value = m.id; opt.textContent = m.name;
+      sel.appendChild(opt);
+    });
+  }
+
+  function onInvModelChange() {
+    const modelId = document.getElementById('inv-model-select').value;
+    const model   = allInvModels.find(m => m.id === modelId);
+    document.getElementById('model-name').value = model ? model.name : '';
+
+    const colorSel = document.getElementById('inv-color-select');
+    colorSel.innerHTML = '<option value="">Select color…</option>';
+    colorSel.disabled = !modelId;
+
+    const motorSel = document.getElementById('inv-motor-select');
+    motorSel.innerHTML = '<option value="">Select color first</option>';
+    motorSel.disabled = true;
+    document.getElementById('chassis-display').value = '';
+    document.getElementById('selected-stock-unit-id').value = '';
+
+    if (!model) return;
+    // Show colors that have available stock
+    const availColors = [...new Set(
+      allInvUnits.filter(u => u.modelId === modelId).map(u => u.colorName)
+    )];
+    (model.colors || []).forEach(c => {
+      const opt = document.createElement('option');
+      opt.value = c;
+      opt.textContent = c + (availColors.includes(c) ? '' : ' (no stock)');
+      colorSel.appendChild(opt);
+    });
+  }
+
+  function onInvColorChange() {
+    const modelId = document.getElementById('inv-model-select').value;
+    const color   = document.getElementById('inv-color-select').value;
+    const motorSel = document.getElementById('inv-motor-select');
+    motorSel.innerHTML = '<option value="">Select unit…</option>';
+    motorSel.disabled = !color;
+    document.getElementById('chassis-display').value = '';
+    document.getElementById('selected-stock-unit-id').value = '';
+    if (!color) return;
+    const units = allInvUnits.filter(u => u.modelId === modelId && u.colorName === color);
+    if (units.length === 0) {
+      motorSel.innerHTML = '<option value="">No available units</option>';
+      return;
+    }
+    units.forEach(u => {
+      const opt = document.createElement('option');
+      opt.value = u.id;
+      opt.textContent = u.motorNumber || '(no motor number)';
+      opt.dataset.chassis = u.chassisNumber || '';
+      motorSel.appendChild(opt);
+    });
+  }
+
+  function onInvMotorChange() {
+    const sel = document.getElementById('inv-motor-select');
+    const opt = sel.options[sel.selectedIndex];
+    document.getElementById('chassis-display').value = opt?.dataset?.chassis || '';
+    document.getElementById('selected-stock-unit-id').value = sel.value || '';
+  }
+
+  function prefillVehicleFromAdvance(bikeModel, bikeColor, motorNumber) {
+    // Try to match in inventory
+    const model = allInvModels.find(m => m.name.toLowerCase().includes(bikeModel.toLowerCase()));
+    if (model) {
+      document.getElementById('inv-model-select').value = model.id;
+      document.getElementById('model-name').value = model.name;
+      onInvModelChange();
+      setTimeout(() => {
+        if (bikeColor) {
+          document.getElementById('inv-color-select').value = bikeColor;
+          onInvColorChange();
+          setTimeout(() => {
+            if (motorNumber) {
+              const units = allInvUnits.filter(u => u.modelId === model.id && u.motorNumber === motorNumber);
+              if (units.length > 0) {
+                document.getElementById('inv-motor-select').value = units[0].id;
+                onInvMotorChange();
+              }
+            }
+          }, 100);
+        }
+      }, 100);
+    }
   }
 
   // ── Type change (show/hide credit + PO) ─────────────────────────────────
@@ -384,10 +485,21 @@
         remarks:        document.getElementById('sheet-remarks').value.trim(),
       };
 
+      const motorSel = document.getElementById('inv-motor-select');
+      const motorOpt = motorSel.options[motorSel.selectedIndex];
+      const stockUnitId = document.getElementById('selected-stock-unit-id').value;
+      const chassisNum  = document.getElementById('chassis-display').value;
+      const invModel    = document.getElementById('inv-model-select');
+      const invColor    = document.getElementById('inv-color-select');
+
       const record = await Store.add({
         name, tel1,
         tel2:        document.getElementById('tel2').value.trim(),
         model, totalPrice: parseInt(price), type, financeCo,
+        colorName:     invColor.value || '',
+        motorNumber:   motorOpt?.text || '',
+        chassisNumber: chassisNum || '',
+        stockUnitId:   stockUnitId || '',
         downpayment: parseInt(document.getElementById('downpayment').value) || 0,
         poNum:       document.getElementById('po-num').value.trim(),
         notes:       document.getElementById('cust-notes').value.trim(),
@@ -415,7 +527,17 @@
       }
       if (photoUrls.length > 0) await Store.update(record.id, { photoUrls });
 
-      if (fromAdvanceId) await AdvanceStore.update(fromAdvanceId, { linkedRecordId: record.id });
+      // Link stock unit to invoice record and mark as sold
+      if (stockUnitId) {
+        await StockStore.update(stockUnitId, {
+          status: 'invoiced',
+          linkedRecordId: record.id
+        });
+      }
+      // If from advance, also update the advance's linked stock unit
+      if (fromAdvanceId) {
+        await AdvanceStore.update(fromAdvanceId, { linkedRecordId: record.id });
+      }
 
       Utils.showToast('Record submitted', 'success');
       this.reset();
@@ -423,6 +545,14 @@
       renderPhotos();
       document.getElementById('credit-section').classList.remove('show');
       document.getElementById('chk-po-row').style.display = 'none';
+      document.getElementById('inv-model-select').value = '';
+      document.getElementById('inv-color-select').innerHTML = '<option value="">Select model first</option>';
+      document.getElementById('inv-color-select').disabled = true;
+      document.getElementById('inv-motor-select').innerHTML = '<option value="">Select color first</option>';
+      document.getElementById('inv-motor-select').disabled = true;
+      document.getElementById('chassis-display').value = '';
+      document.getElementById('selected-stock-unit-id').value = '';
+      document.getElementById('model-name').value = '';
       document.getElementById('dup-warning').classList.remove('show');
       fromAdvanceId = null;
       document.getElementById('prefill-banner').style.display = 'none';

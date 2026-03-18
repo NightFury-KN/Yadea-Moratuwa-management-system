@@ -70,21 +70,6 @@
 </head>
 <body>
 
-<nav class="topnav">
-  <div class="nav-brand">
-    <span class="logo">Yadea</span>
-    <span class="location">Moratuwa</span>
-  </div>
-  <div class="nav-links">
-    <a href="dashboard.html"    class="nav-link">Dashboard</a>
-    <a href="advance.html"      class="nav-link active" id="nav-advance">Advance</a>
-    <a href="index.html"        class="nav-link">Shop</a>
-    <a href="shop-tracker.html" class="nav-link">Tracker</a>
-    <a href="invoice.html"      class="nav-link">Invoice</a>
-    <button class="theme-toggle" onclick="toggleTheme()" title="Toggle dark mode" style="margin-left:6px;"></button>
-    <button onclick="Auth.signOut()" style="background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.2);border-radius:var(--radius);padding:5px 11px;font-size:12px;font-weight:600;color:rgba(255,255,255,0.75);cursor:pointer;margin-left:4px;font-family:'DM Sans',sans-serif;transition:all 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.2)'" onmouseout="this.style.background='rgba(255,255,255,0.12)'">Sign out</button>
-  </div>
-</nav>
 
 <div class="page-wrap">
   <div class="page-header">
@@ -219,6 +204,7 @@
 <script src="js/firebase-config.js"></script>
 <script src="js/store.js"></script>
 <script src="js/auth.js"></script>
+<script src="js/sidebar.js"></script>
 <script>
   Auth.require();
 
@@ -429,10 +415,20 @@
               Recorded ${Utils.formatDate(a.createdAt)}
               ${callCount>0?` · 📞 ${callCount} call log${callCount>1?'s':''}`:''}
             </span>
-            <div style="display:flex;gap:6px;">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
               <a class="adv-action-btn view" href="advance-record.html?id=${a.id}">View →</a>
+              <button class="adv-action-btn" style="background:var(--orange-bg);color:var(--orange);border-color:var(--orange-border);" onclick="event.stopPropagation();toggleAdvRemark('${a.id}')">
+                ${(a.remarkLog&&a.remarkLog.length>0)?'💬 '+a.remarkLog.length:'+ Remark'}
+              </button>
               ${canEdit ? `<button class="adv-action-btn edit" onclick="event.stopPropagation();openEdit('${a.id}')">✏ Edit</button>` : ''}
               <button class="adv-action-btn delete" onclick="event.stopPropagation();openDeleteModal('${a.id}')">✕ Delete</button>
+            </div>
+          </div>
+          <div class="quick-remark-panel" id="adv-remark-panel-${a.id}" style="display:none;">
+            <textarea id="adv-remark-ta-${a.id}" placeholder="Add a remark about this advance…"></textarea>
+            <div style="display:flex;gap:8px;">
+              <button class="btn btn-amber btn-sm" onclick="submitAdvRemark('${a.id}')">Add remark</button>
+              <button class="btn btn-secondary btn-sm" onclick="toggleAdvRemark('${a.id}')">Cancel</button>
             </div>
           </div>
         </div>`;
@@ -488,6 +484,27 @@
       btn.textContent = editingId ? 'Save changes' : 'Record advance';
     }
   });
+
+
+  function toggleAdvRemark(id) {
+    const panel = document.getElementById('adv-remark-panel-' + id);
+    if (!panel) return;
+    const open = panel.style.display !== 'none';
+    panel.style.display = open ? 'none' : 'block';
+    if (!open) document.getElementById('adv-remark-ta-' + id).focus();
+  }
+
+  async function submitAdvRemark(id) {
+    const ta = document.getElementById('adv-remark-ta-' + id);
+    const text = ta.value.trim();
+    if (!text) { Utils.showToast('Write something first', 'error'); return; }
+    try {
+      await AdvanceStore.addRemark(id, text);
+      ta.value = '';
+      toggleAdvRemark(id);
+      Utils.showToast('Remark added', 'success');
+    } catch(e) { Utils.showToast('Save failed', 'error'); }
+  }
 
   // ── Real-time listener ────────────────────────────────────────────────────
   Utils.showLoading(document.getElementById('advance-list'), 'Connecting…');

@@ -151,21 +151,6 @@
 </head>
 <body>
 
-<nav class="topnav">
-  <div class="nav-brand">
-    <span class="logo">Yadea</span>
-    <span class="location">Moratuwa</span>
-  </div>
-  <div class="nav-links">
-    <a href="dashboard.html"    class="nav-link">Dashboard</a>
-    <a href="advance.html"      class="nav-link" id="nav-advance">Advance</a>
-    <a href="index.html"        class="nav-link">Shop</a>
-    <a href="shop-tracker.html" class="nav-link active">Tracker</a>
-    <a href="invoice.html"      class="nav-link">Invoice</a>
-    <button class="theme-toggle" onclick="toggleTheme()" title="Toggle dark mode" style="margin-left:6px;"></button>
-    <button onclick="Auth.signOut()" style="background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.2);border-radius:var(--radius);padding:5px 11px;font-size:12px;font-weight:600;color:rgba(255,255,255,0.75);cursor:pointer;margin-left:4px;font-family:'DM Sans',sans-serif;transition:all 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.2)'" onmouseout="this.style.background='rgba(255,255,255,0.12)'">Sign out</button>
-  </div>
-</nav>
 
 <div class="page-wrap">
   <div class="page-header">
@@ -216,6 +201,7 @@
 <script src="js/firebase-config.js"></script>
 <script src="js/store.js"></script>
 <script src="js/auth.js"></script>
+<script src="js/sidebar.js"></script>
 <script>
   Auth.require();
 
