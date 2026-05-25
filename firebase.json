@@ -7,7 +7,7 @@
       "storage.rules",
       ".firebaserc",
       "**/.*",
-      "{css,js,pages}"
+      "node_modules/**"
     ],
     "rewrites": [
       {

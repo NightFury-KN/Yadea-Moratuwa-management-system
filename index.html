@@ -3,42 +3,28 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Shop — Yadea Moratuwa</title>
+  <title>New Record — Yadea Moratuwa</title>
   <script src="js/theme.js"></script>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 
-
 <div class="page-wrap">
 
-  <!-- Prefill banner from advance -->
-  <div id="prefill-banner" style="display:none;" class="card">
-    <div style="display:flex;align-items:center;gap:10px;">
-      <span style="font-size:20px;">🔗</span>
-      <div>
-        <div style="font-weight:700;font-size:14px;color:var(--purple);">Prefilled from advance record</div>
-        <div style="font-size:12px;color:var(--purple-mid);opacity:0.8;">Customer details carried over.</div>
-      </div>
-      <a id="prefill-back-link" href="#" style="margin-left:auto;font-size:12px;color:var(--purple);text-decoration:underline;white-space:nowrap;">View advance →</a>
-    </div>
-  </div>
-
-  <!-- Duplicate phone warning -->
-  <div class="duplicate-warning" id="dup-warning">
-    ⚠️ A record with this phone number already exists — <a href="#" id="dup-link" target="_blank">view it here</a>. Submit anyway if this is a new purchase.
+  <div id="prefill-banner" class="reminder-banner call" style="display:none;margin-bottom:16px;">
+    <span class="icon">⏱</span>
+    <span>Prefilled from advance booking. <a id="prefill-back-link" href="advance.html" style="color:var(--amber);text-decoration:underline;">← Back to advance</a></span>
   </div>
 
   <div class="page-header">
     <div class="page-header-left">
       <div class="page-title" id="page-heading">New customer record</div>
-      <div class="page-subtitle">Fill in details and submit to the invoice desk</div>
+      <div class="page-subtitle">Fill in the customer and vehicle details</div>
     </div>
   </div>
 
   <form id="record-form" novalidate>
 
-    <!-- Customer -->
     <div class="card section-customer">
       <div class="card-title">Customer</div>
       <div class="form-grid" style="margin-bottom:14px;">
@@ -46,108 +32,74 @@
           <label>Full name <span class="req">*</span></label>
           <input type="text" id="cust-name" placeholder="e.g. Kasun Perera" autocomplete="off">
         </div>
-        <div></div>
+        <div class="form-group">
+          <label>NIC number</label>
+          <input type="text" id="cust-nic" placeholder="e.g. 199012345678" autocomplete="off">
+        </div>
       </div>
-      <div class="form-grid">
+      <div class="form-grid" style="margin-bottom:14px;">
         <div class="form-group">
           <label>Telephone 1 <span class="req">*</span></label>
-          <input type="tel" id="tel1" placeholder="07X XXX XXXX" autocomplete="off" onblur="checkDuplicate()">
+          <input type="tel" id="tel1" placeholder="07X XXX XXXX" autocomplete="off">
         </div>
         <div class="form-group">
           <label>Telephone 2 <span class="hint">(optional)</span></label>
           <input type="tel" id="tel2" placeholder="07X XXX XXXX" autocomplete="off">
         </div>
       </div>
-    </div>
-
-    <!-- Notes -->
-    <div class="card section-notes">
-      <div class="card-title">Notes</div>
       <div class="form-group">
-        <label>Purchase notes / issues <span class="hint">(optional)</span></label>
-        <textarea id="cust-notes" rows="3" placeholder="e.g. special requests, payment issues, agreements…"></textarea>
+        <label>Address <span class="hint">(optional)</span></label>
+        <input type="text" id="cust-address" placeholder="e.g. 42 Main Street, Moratuwa" autocomplete="off">
       </div>
     </div>
 
-    <!-- NIC Photos -->
     <div class="card section-docs">
-      <div class="card-title">NIC / Driving license photos</div>
-      <p style="font-size:12px;color:var(--text-muted);margin-bottom:14px;">Upload 2–4 photos. If old NIC, use driving license instead.</p>
-      <div class="upload-zone" onclick="document.getElementById('photo-input').click()">
-        <span class="icon">📸</span>
-        <div class="label">Click to upload photos</div>
-        <div class="sublabel">JPG, PNG — up to 4 files</div>
+      <div class="card-title">NIC photo <span class="hint">(optional)</span></div>
+      <div class="photo-upload-zone" id="photo-zone" onclick="document.getElementById('nic-photo-input').click()">
+        <span class="icon">📷</span>
+        <div class="label">Click to upload NIC photo</div>
+        <div class="sublabel">JPG or PNG</div>
       </div>
-      <input type="file" id="photo-input" accept="image/*" multiple style="display:none" onchange="handlePhotos(this)">
-      <div class="upload-previews" id="photo-previews"></div>
-      <div class="upload-count" id="photo-count"></div>
+      <input type="file" id="nic-photo-input" accept="image/*" style="display:none" onchange="handleNicPhoto(this)">
+      <div id="nic-preview" style="display:none;margin-top:12px;">
+        <img id="nic-img" style="max-width:100%;max-height:200px;border-radius:8px;border:1.5px solid var(--border);">
+        <button type="button" onclick="removeNicPhoto()" class="btn btn-secondary btn-sm" style="margin-top:8px;">Remove</button>
+      </div>
     </div>
 
-    <!-- Customer info sheet — digital form + AI scan -->
-    <div class="card section-docs">
+    <div class="card section-notes">
       <div class="card-title">Customer information sheet</div>
-
-      <!-- Digital form tab -->
-      <div id="sheet-tab-digital">
-        <div class="form-grid" style="margin-bottom:12px;">
-          <div class="form-group">
-            <label>Vehicle model</label>
-            <input type="text" id="sheet-model" placeholder="e.g. Yadea G5 Pro" autocomplete="off">
-          </div>
-          <div class="form-group">
-            <label>Color</label>
-            <input type="text" id="sheet-color" placeholder="e.g. Pearl White" autocomplete="off">
-          </div>
-        </div>
-        <div class="form-grid" style="margin-bottom:12px;">
-          <div class="form-group">
-            <label>Motor number</label>
-            <input type="text" id="sheet-motor" placeholder="e.g. YDG5-20241" autocomplete="off">
-          </div>
-          <div class="form-group">
-            <label>Chassis number</label>
-            <input type="text" id="sheet-chassis" placeholder="e.g. CHS-20241" autocomplete="off">
-          </div>
-        </div>
-        <div class="form-grid" style="margin-bottom:12px;">
-          <div class="form-group">
-            <label>NIC number</label>
-            <input type="text" id="sheet-nic" placeholder="e.g. 199012345678" autocomplete="off">
-          </div>
-          <div class="form-group">
-            <label>Purchase type</label>
-            <select id="sheet-purchase-type">
-              <option value="">Select…</option>
-              <option value="cash">Cash</option>
-              <option value="credit">Credit / Finance</option>
-            </select>
-          </div>
-        </div>
-        <div class="form-grid cols-1" style="margin-bottom:12px;">
-          <div class="form-group">
-            <label>Finance company <span class="hint">(if credit)</span></label>
-            <input type="text" id="sheet-finance" placeholder="e.g. LOLC Finance" autocomplete="off">
-          </div>
+      <div class="form-grid" style="margin-bottom:12px;">
+        <div class="form-group">
+          <label>NIC (sheet copy)</label>
+          <input type="text" id="sheet-nic" placeholder="e.g. 199012345678" autocomplete="off">
         </div>
         <div class="form-group">
-          <label>Side notes / remarks</label>
-          <textarea id="sheet-remarks" rows="2" placeholder="Any remarks written on the paper form…"></textarea>
+          <label>Purchase type</label>
+          <select id="sheet-purchase-type">
+            <option value="">Select…</option>
+            <option value="cash">Cash</option>
+            <option value="credit">Credit / Finance</option>
+          </select>
         </div>
-        <button type="button" class="btn btn-secondary btn-sm" style="margin-top:10px;" onclick="copySheetToForm()">
-          ↑ Copy to main form
-        </button>
       </div>
-
+      <div class="form-group" style="margin-bottom:12px;">
+        <label>Finance company <span class="hint">(if credit)</span></label>
+        <input type="text" id="sheet-finance" placeholder="e.g. LOLC Finance" autocomplete="off">
+      </div>
+      <div class="form-group">
+        <label>Notes / remarks</label>
+        <textarea id="sheet-remarks" rows="2" placeholder="Any remarks from the paper form…"></textarea>
+      </div>
     </div>
 
-    <!-- Vehicle -->
     <div class="card section-vehicle">
       <div class="card-title">Vehicle</div>
       <div class="form-grid" style="margin-bottom:14px;">
         <div class="form-group">
           <label>Bike model <span class="req">*</span></label>
           <select id="inv-model-select" onchange="onInvModelChange()">
-            <option value="">Select model…</option>
+            <option value="">Loading…</option>
           </select>
         </div>
         <div class="form-group">
@@ -166,15 +118,13 @@
         </div>
         <div class="form-group">
           <label>Chassis number <span class="hint">(auto-filled)</span></label>
-          <input type="text" id="chassis-display" placeholder="—" readonly style="opacity:0.7;cursor:default;">
+          <input type="text" id="chassis-display" placeholder="—" readonly style="opacity:0.65;">
         </div>
       </div>
-      <!-- Hidden fields for submission -->
       <input type="hidden" id="model-name" value="">
       <input type="hidden" id="selected-stock-unit-id" value="">
     </div>
 
-    <!-- Payment -->
     <div class="card section-payment">
       <div class="card-title">Payment</div>
       <div class="form-grid" style="margin-bottom:14px;">
@@ -191,61 +141,37 @@
           <input type="number" id="total-price" placeholder="e.g. 250000" min="0">
         </div>
       </div>
-      <div id="credit-section">
-        <div class="divider"></div>
-        <div class="form-grid cols-3">
+      <div id="credit-section" class="credit-section">
+        <div class="form-grid" style="margin-bottom:14px;">
           <div class="form-group">
             <label>Finance company <span class="req">*</span></label>
-            <input type="text" id="finance-co" placeholder="e.g. LOLC">
+            <input type="text" id="finance-co" placeholder="e.g. LOLC Finance" autocomplete="off">
           </div>
           <div class="form-group">
-            <label>Down payment (LKR)</label>
-            <input type="number" id="downpayment" placeholder="e.g. 50000" min="0">
-          </div>
-          <div class="form-group">
-            <label>PO number</label>
-            <input type="text" id="po-num" placeholder="e.g. PO-2024-001">
+            <label>Leased amount (LKR)</label>
+            <input type="number" id="leased-amount" placeholder="e.g. 200000" min="0">
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Shop Checklist -->
     <div class="card section-docs">
-      <div class="card-title">Document checklist — shop</div>
+      <div class="card-title">Documents</div>
       <div class="checklist">
-        <div class="checklist-item">
-          <label class="check-label"><input type="checkbox" id="chk-photos"><span class="checkmark"></span><span class="check-text">Photos</span></label>
-          <span class="check-hint">NIC / driving license photos received</span>
-        </div>
-        <div class="checklist-item">
-          <div style="display:flex;align-items:center;justify-content:space-between;width:100%;">
-            <label class="check-label"><input type="checkbox" id="chk-gs"><span class="checkmark"></span><span class="check-text">GS</span></label>
-            <label class="check-label" style="gap:6px;"><input type="checkbox" id="chk-gs-na"><span class="checkmark"></span><span class="check-text" style="font-size:12px;color:var(--text-muted);">N/A for this purchase</span></label>
-          </div>
-        </div>
-        <div class="checklist-item" id="chk-po-row" style="display:none;">
-          <label class="check-label"><input type="checkbox" id="chk-po"><span class="checkmark"></span><span class="check-text">PO</span></label>
-          <span class="check-hint">Purchase order document (credit only)</span>
-        </div>
-        <div class="checklist-item">
-          <label class="check-label"><input type="checkbox" id="chk-id-copy"><span class="checkmark"></span><span class="check-text">ID copy / License</span></label>
-          <span class="check-hint">Photocopy of NIC or driving license</span>
-        </div>
-      </div>
-      <div class="divider"></div>
-      <div style="margin-top:4px;">
-        <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--text-faint);margin-bottom:12px;">Insurance cover note</div>
-        <div class="radio-group">
-          <label class="radio-label"><input type="radio" name="cover-note" value="not_issued" checked>Cover note not issued</label>
-          <label class="radio-label"><input type="radio" name="cover-note" value="issued">Issued</label>
-          <label class="radio-label"><input type="radio" name="cover-note" value="card_issued">Card issued</label>
-        </div>
+        <label class="check-item"><input type="checkbox" id="chk-photos"><span>Customer photos taken</span></label>
+        <label class="check-item"><input type="checkbox" id="chk-gs"><span>GS letter</span></label>
+        <label class="check-item" id="chk-po-row" style="display:none;"><input type="checkbox" id="chk-po"><span>Purchase order (credit)</span></label>
+        <label class="check-item"><input type="checkbox" id="chk-id"><span>ID copy received</span></label>
       </div>
     </div>
 
-    <button type="submit" id="submit-btn" class="btn btn-primary btn-full" style="height:46px;font-size:15px;">
-      Submit record →
+    <div class="card section-notes">
+      <div class="card-title">Notes</div>
+      <textarea id="cust-notes" rows="3" placeholder="Any notes about this customer or purchase…"></textarea>
+    </div>
+
+    <button type="submit" id="submit-btn" class="btn btn-primary" style="width:100%;height:46px;font-size:15px;margin-top:4px;">
+      Save record →
     </button>
 
   </form>
@@ -262,73 +188,39 @@
 <script src="js/auth.js"></script>
 <script src="js/sidebar.js"></script>
 <script>
-  Auth.require();
+  // Boot only after auth is confirmed — prevents Firestore permission errors
+  Auth.require(bootPage);
 
-  let selectedPhotos = [];
-  let fromAdvanceId  = null;
+  let allInvModels  = [];
+  let allInvUnits   = [];
+  let fromAdvanceId = null;
+  let nicPhotoFile  = null;
 
-  // ── Advance prefill ──────────────────────────────────────────────────────
-  window.addEventListener('DOMContentLoaded', () => {
-    const p = new URLSearchParams(window.location.search);
-    fromAdvanceId = p.get('from');
-    if (fromAdvanceId) {
-      document.getElementById('prefill-banner').style.display = 'block';
-      document.getElementById('page-heading').textContent = 'New record — from advance';
-      document.getElementById('prefill-back-link').href = 'advance-record.html?id=' + fromAdvanceId;
-      const fields = { name:'cust-name', tel1:'tel1', tel2:'tel2', model:'model-name', notes:'cust-notes' };
-      for (const [param, elId] of Object.entries(fields)) {
-        const val = p.get(param);
-        if (val) document.getElementById(elId).value = val;
-      }
-      const type = p.get('type');
-      if (type) { document.getElementById('purchase-type').value = type; onTypeChange(); }
-    }
-    checkAdvanceAlert();
-  loadInventory();
-  });
-
-  async function checkAdvanceAlert() {
-    try {
-      const advances = await AdvanceStore.getAll();
-      const attn = advances.filter(a => a.status === 'active' && (AdvanceStore.isExpired(a) || AdvanceStore.needsCallReminder(a)));
-      if (attn.length > 0) document.getElementById('nav-advance').innerHTML = 'Advance <span class="nav-dot"></span>';
-    } catch(e) {}
+  async function bootPage() {
+    await loadInventory();
+    checkPrefill();
   }
-
-  // ── Duplicate phone check ────────────────────────────────────────────────
-  async function checkDuplicate() {
-    const tel = document.getElementById('tel1').value.trim();
-    if (!tel || tel.length < 9) return;
-    try {
-      const all = await Store.getAll();
-      const match = all.find(r => r.tel1 === tel || r.tel2 === tel);
-      const warn  = document.getElementById('dup-warning');
-      if (match) {
-        document.getElementById('dup-link').href = 'record.html?id=' + match.id;
-        document.getElementById('dup-link').textContent = match.name + ' (' + Utils.formatDate(match.createdAt) + ')';
-        warn.classList.add('show');
-      } else {
-        warn.classList.remove('show');
-      }
-    } catch(e) {}
-  }
-
-
-  // ── Inventory dropdowns ───────────────────────────────────────────────────
-  let allInvModels = [];
-  let allInvUnits  = [];
 
   async function loadInventory() {
-    [allInvModels, allInvUnits] = await Promise.all([
-      BikeModelStore.getAll(),
-      StockStore.getAvailable()
-    ]);
+    try {
+      [allInvModels, allInvUnits] = await Promise.all([
+        BikeModelStore.getAll(),
+        StockStore.getAvailable()
+      ]);
+    } catch(e) {
+      console.error('Inventory load error:', e);
+      allInvModels = []; allInvUnits = [];
+    }
     const sel = document.getElementById('inv-model-select');
+    sel.innerHTML = '<option value="">Select model…</option>';
     allInvModels.forEach(m => {
       const opt = document.createElement('option');
       opt.value = m.id; opt.textContent = m.name;
       sel.appendChild(opt);
     });
+    if (allInvModels.length === 0) {
+      sel.innerHTML = '<option value="">No models added yet — go to Bike models</option>';
+    }
   }
 
   function onInvModelChange() {
@@ -339,18 +231,13 @@
     const colorSel = document.getElementById('inv-color-select');
     colorSel.innerHTML = '<option value="">Select color…</option>';
     colorSel.disabled = !modelId;
-
-    const motorSel = document.getElementById('inv-motor-select');
-    motorSel.innerHTML = '<option value="">Select color first</option>';
-    motorSel.disabled = true;
+    document.getElementById('inv-motor-select').innerHTML = '<option value="">Select color first</option>';
+    document.getElementById('inv-motor-select').disabled = true;
     document.getElementById('chassis-display').value = '';
     document.getElementById('selected-stock-unit-id').value = '';
 
     if (!model) return;
-    // Show colors that have available stock
-    const availColors = [...new Set(
-      allInvUnits.filter(u => u.modelId === modelId).map(u => u.colorName)
-    )];
+    const availColors = [...new Set(allInvUnits.filter(u => u.modelId === modelId).map(u => u.colorName))];
     (model.colors || []).forEach(c => {
       const opt = document.createElement('option');
       opt.value = c;
@@ -370,7 +257,7 @@
     if (!color) return;
     const units = allInvUnits.filter(u => u.modelId === modelId && u.colorName === color);
     if (units.length === 0) {
-      motorSel.innerHTML = '<option value="">No available units</option>';
+      motorSel.innerHTML = '<option value="">No available units for this color</option>';
       return;
     }
     units.forEach(u => {
@@ -389,24 +276,71 @@
     document.getElementById('selected-stock-unit-id').value = sel.value || '';
   }
 
-  function prefillVehicleFromAdvance(bikeModel, bikeColor, motorNumber) {
-    // Try to match in inventory
-    const model = allInvModels.find(m => m.name.toLowerCase().includes(bikeModel.toLowerCase()));
-    if (model) {
-      document.getElementById('inv-model-select').value = model.id;
-      document.getElementById('model-name').value = model.name;
-      onInvModelChange();
+  function onTypeChange() {
+    const type = document.getElementById('purchase-type').value;
+    document.getElementById('credit-section').classList.toggle('show', type === 'credit');
+    document.getElementById('chk-po-row').style.display = type === 'credit' ? '' : 'none';
+  }
+
+  function handleNicPhoto(input) {
+    const file = input.files[0];
+    if (!file) return;
+    nicPhotoFile = file;
+    const reader = new FileReader();
+    reader.onload = e => {
+      document.getElementById('nic-img').src = e.target.result;
+      document.getElementById('nic-preview').style.display = 'block';
+      document.getElementById('photo-zone').style.display = 'none';
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function removeNicPhoto() {
+    nicPhotoFile = null;
+    document.getElementById('nic-img').src = '';
+    document.getElementById('nic-preview').style.display = 'none';
+    document.getElementById('photo-zone').style.display = '';
+    document.getElementById('nic-photo-input').value = '';
+  }
+
+  function checkPrefill() {
+    const p = new URLSearchParams(window.location.search);
+    fromAdvanceId = p.get('from') || null;
+    if (fromAdvanceId) {
+      document.getElementById('prefill-banner').style.display = 'flex';
+      document.getElementById('prefill-back-link').href = 'advance-record.html?id=' + fromAdvanceId;
+      document.getElementById('page-heading').textContent = 'New record — from advance';
+    }
+    const fields = { name:'cust-name', tel1:'tel1', tel2:'tel2', notes:'cust-notes' };
+    for (const [param, elId] of Object.entries(fields)) {
+      const val = p.get(param);
+      if (val) document.getElementById(elId).value = val;
+    }
+    const type = p.get('type');
+    if (type) { document.getElementById('purchase-type').value = type; onTypeChange(); }
+
+    const advModel = p.get('model');
+    const advColor = p.get('color');
+    const advMotor = p.get('motor');
+    if (advModel) prefillVehicle(advModel, advColor, advMotor);
+  }
+
+  function prefillVehicle(modelName, colorName, motorNumber) {
+    const model = allInvModels.find(m => m.name.trim().toLowerCase() === modelName.trim().toLowerCase());
+    if (!model) return;
+    document.getElementById('inv-model-select').value = model.id;
+    document.getElementById('model-name').value = model.name;
+    onInvModelChange();
+    if (colorName) {
       setTimeout(() => {
-        if (bikeColor) {
-          document.getElementById('inv-color-select').value = bikeColor;
-          onInvColorChange();
+        document.getElementById('inv-color-select').value = colorName;
+        onInvColorChange();
+        if (motorNumber) {
           setTimeout(() => {
-            if (motorNumber) {
-              const units = allInvUnits.filter(u => u.modelId === model.id && u.motorNumber === motorNumber);
-              if (units.length > 0) {
-                document.getElementById('inv-motor-select').value = units[0].id;
-                onInvMotorChange();
-              }
+            const units = allInvUnits.filter(u => u.modelId === model.id && u.motorNumber === motorNumber);
+            if (units.length > 0) {
+              document.getElementById('inv-motor-select').value = units[0].id;
+              onInvMotorChange();
             }
           }, 100);
         }
@@ -414,160 +348,107 @@
     }
   }
 
-  // ── Type change (show/hide credit + PO) ─────────────────────────────────
-  function onTypeChange() {
-    const t = document.getElementById('purchase-type').value;
-    document.getElementById('credit-section').classList.toggle('show', t === 'credit');
-    const poRow = document.getElementById('chk-po-row');
-    if (poRow) poRow.style.display = t === 'credit' ? '' : 'none';
-    if (t === 'cash') { const c = document.getElementById('chk-po'); if(c) c.checked = false; }
-  }
-
-  // ── Photo upload ─────────────────────────────────────────────────────────
-  function handlePhotos(input) {
-    selectedPhotos = [...selectedPhotos, ...Array.from(input.files)].slice(0, 4);
-    renderPhotos();
-    input.value = '';
-  }
-  function renderPhotos() {
-    const container = document.getElementById('photo-previews');
-    const countEl   = document.getElementById('photo-count');
-    container.innerHTML = '';
-    selectedPhotos.forEach((file, i) => {
-      const thumb = document.createElement('div');
-      thumb.className = 'upload-thumb';
-      const img = document.createElement('img');
-      img.src = URL.createObjectURL(file);
-      const rm = document.createElement('div');
-      rm.className = 'remove-btn';
-      rm.textContent = '×';
-      rm.onclick = e => { e.stopPropagation(); selectedPhotos.splice(i, 1); renderPhotos(); };
-      thumb.appendChild(img); thumb.appendChild(rm);
-      container.appendChild(thumb);
-    });
-    countEl.textContent = selectedPhotos.length > 0
-      ? selectedPhotos.length + '/4 photo' + (selectedPhotos.length !== 1 ? 's' : '') + ' selected' : '';
-  }
-
-  // ── Submit ────────────────────────────────────────────────────────────────
   document.getElementById('record-form').addEventListener('submit', async function(e) {
     e.preventDefault();
-
     const name      = document.getElementById('cust-name').value.trim();
     const tel1      = document.getElementById('tel1').value.trim();
-    const model     = document.getElementById('model-name').value.trim();
     const type      = document.getElementById('purchase-type').value;
     const price     = document.getElementById('total-price').value;
-    const financeCo = document.getElementById('finance-co').value.trim();
+    const modelName = document.getElementById('model-name').value;
+    const colorVal  = document.getElementById('inv-color-select').value;
+    const motorSel  = document.getElementById('inv-motor-select');
+    const motorOpt  = motorSel.options[motorSel.selectedIndex];
+    const stockUnitId = document.getElementById('selected-stock-unit-id').value;
 
-    if (!name)                           { Utils.showToast('Customer name is required', 'error'); return; }
-    if (!tel1)                           { Utils.showToast('Telephone 1 is required', 'error');   return; }
-    if (!model)                          { Utils.showToast('Model name is required', 'error');     return; }
-    if (!type)                           { Utils.showToast('Select purchase type', 'error');       return; }
-    if (!price)                          { Utils.showToast('Total price is required', 'error');    return; }
-    if (type === 'credit' && !financeCo) { Utils.showToast('Finance company required', 'error');  return; }
+    if (!name)        { Utils.showToast('Customer name required', 'error'); return; }
+    if (!tel1)        { Utils.showToast('Telephone required', 'error');     return; }
+    if (!type)        { Utils.showToast('Select purchase type', 'error');   return; }
+    if (!price)       { Utils.showToast('Enter total price', 'error');      return; }
+    if (!modelName)   { Utils.showToast('Select a bike model', 'error');    return; }
+    if (!colorVal)    { Utils.showToast('Select a color', 'error');         return; }
+    if (!stockUnitId) { Utils.showToast('Select a motor number', 'error');  return; }
 
     const btn = document.getElementById('submit-btn');
     btn.disabled = true; btn.textContent = 'Saving…';
 
     try {
-      const coverNote = document.querySelector('input[name="cover-note"]:checked').value;
-
-      // Collect info sheet data
-      const infoSheet = {
-        vehicleModel:   document.getElementById('sheet-model').value.trim(),
-        color:          document.getElementById('sheet-color').value.trim(),
-        motorNumber:    document.getElementById('sheet-motor').value.trim(),
-        chassisNumber:  document.getElementById('sheet-chassis').value.trim(),
-        nicNumber:      document.getElementById('sheet-nic').value.trim(),
-        purchaseType:   document.getElementById('sheet-purchase-type').value,
-        financeCompany: document.getElementById('sheet-finance').value.trim(),
-        remarks:        document.getElementById('sheet-remarks').value.trim(),
-      };
-
-      const motorSel = document.getElementById('inv-motor-select');
-      const motorOpt = motorSel.options[motorSel.selectedIndex];
-      const stockUnitId = document.getElementById('selected-stock-unit-id').value;
-      const chassisNum  = document.getElementById('chassis-display').value;
-      const invModel    = document.getElementById('inv-model-select');
-      const invColor    = document.getElementById('inv-color-select');
+      let nicPhotoUrl = '';
+      if (nicPhotoFile) {
+        const ref = firebase.storage().ref('nic/' + Date.now() + '_' + nicPhotoFile.name);
+        await ref.put(nicPhotoFile);
+        nicPhotoUrl = await ref.getDownloadURL();
+      }
 
       const record = await Store.add({
         name, tel1,
-        tel2:        document.getElementById('tel2').value.trim(),
-        model, totalPrice: parseInt(price), type, financeCo,
-        colorName:     invColor.value || '',
+        tel2:          document.getElementById('tel2').value.trim(),
+        address:       document.getElementById('cust-address').value.trim(),
+        nic:           document.getElementById('cust-nic').value.trim(),
+        nicPhotoUrl,
+        model:         modelName,
+        colorName:     colorVal,
         motorNumber:   motorOpt?.text || '',
-        chassisNumber: chassisNum || '',
-        stockUnitId:   stockUnitId || '',
-        downpayment: parseInt(document.getElementById('downpayment').value) || 0,
-        poNum:       document.getElementById('po-num').value.trim(),
-        notes:       document.getElementById('cust-notes').value.trim(),
-        infoSheet,
-        photoCount:  selectedPhotos.length,
-        photoUrls:   [],
-        chk_photos:  document.getElementById('chk-photos').checked,
-        chk_gs:      document.getElementById('chk-gs').checked,
-        chk_gs_na:   document.getElementById('chk-gs-na').checked,
-        chk_po:      document.getElementById('chk-po').checked,
-        chk_id_copy: document.getElementById('chk-id-copy').checked,
-        coverNote,
-        chk_invoice: false, chk_registration: false, chk_mta2: false,
-        chk_commissioner: false, chk_mt3: false, chk_bank_slips: false,
-        chk_bank_slips_mailed: false, bank_slips_mailed_date: '',
-        chk_reg_fees_slip: false, invoiced: false, flagged: false,
-        fromAdvance: !!fromAdvanceId, advanceId: fromAdvanceId || ''
+        chassisNumber: document.getElementById('chassis-display').value,
+        stockUnitId,
+        totalPrice:    parseInt(price),
+        type,
+        financeCo:     type === 'credit' ? document.getElementById('finance-co').value.trim() : '',
+        leasedAmount:  type === 'credit' ? parseInt(document.getElementById('leased-amount').value) || 0 : 0,
+        notes:         document.getElementById('cust-notes').value.trim(),
+        sheetNic:      document.getElementById('sheet-nic').value.trim(),
+        sheetFinance:  document.getElementById('sheet-finance').value.trim(),
+        sheetRemarks:  document.getElementById('sheet-remarks').value.trim(),
+        chkPhotos:     document.getElementById('chk-photos').checked,
+        chkGs:         document.getElementById('chk-gs').checked,
+        chkPo:         document.getElementById('chk-po').checked,
+        chkId:         document.getElementById('chk-id').checked,
+        invoiced:      false,
+        flagged:       false,
+        remarkLog:     [],
+        fromAdvance:   !!fromAdvanceId,
+        advanceId:     fromAdvanceId || ''
       });
 
-      btn.textContent = 'Uploading photos…';
-      const photoUrls = [];
-      for (let i = 0; i < selectedPhotos.length; i++) {
-        const url = await FileStore.uploadNicPhoto(record.id, i, selectedPhotos[i]);
-        photoUrls.push(url);
-      }
-      if (photoUrls.length > 0) await Store.update(record.id, { photoUrls });
-
-      // Link stock unit to invoice record and mark as sold
+      // Mark stock unit as sold
       if (stockUnitId) {
-        await StockStore.update(stockUnitId, {
-          status: 'invoiced',
-          linkedRecordId: record.id
-        });
+        await StockStore.update(stockUnitId, { status: 'invoiced', linkedRecordId: record.id });
       }
-      // If from advance, also update the advance's linked stock unit
+      // Link advance record
       if (fromAdvanceId) {
         await AdvanceStore.update(fromAdvanceId, { linkedRecordId: record.id });
       }
 
-      Utils.showToast('Record submitted', 'success');
+      Utils.showToast('Record saved!', 'success');
+
+      // Reset
       this.reset();
-      selectedPhotos = [];
-      renderPhotos();
+      nicPhotoFile = null; fromAdvanceId = null;
+      removeNicPhoto();
+      document.getElementById('prefill-banner').style.display = 'none';
+      document.getElementById('page-heading').textContent = 'New customer record';
       document.getElementById('credit-section').classList.remove('show');
       document.getElementById('chk-po-row').style.display = 'none';
       document.getElementById('inv-model-select').value = '';
+      document.getElementById('model-name').value = '';
       document.getElementById('inv-color-select').innerHTML = '<option value="">Select model first</option>';
       document.getElementById('inv-color-select').disabled = true;
       document.getElementById('inv-motor-select').innerHTML = '<option value="">Select color first</option>';
       document.getElementById('inv-motor-select').disabled = true;
       document.getElementById('chassis-display').value = '';
       document.getElementById('selected-stock-unit-id').value = '';
-      document.getElementById('model-name').value = '';
-      document.getElementById('dup-warning').classList.remove('show');
-      fromAdvanceId = null;
-      document.getElementById('prefill-banner').style.display = 'none';
-      document.getElementById('page-heading').textContent = 'New customer record';
-      history.replaceState({}, '', 'index.html');
+
+      // Refresh available units
+      allInvUnits = await StockStore.getAvailable();
+
+      setTimeout(() => window.location.href = 'invoice.html', 1200);
 
     } catch(err) {
       console.error(err);
       Utils.showToast('Error saving — check connection', 'error');
     } finally {
-      btn.disabled = false; btn.textContent = 'Submit record →';
+      btn.disabled = false; btn.textContent = 'Save record →';
     }
   });
-
-  checkAdvanceAlert();
 </script>
 </body>
 </html>

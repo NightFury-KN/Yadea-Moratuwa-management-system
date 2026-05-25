@@ -12,24 +12,20 @@
     { id: 'inventory',    href: 'inventory.html',     icon: '📦', label: 'Inventory',   section: 'Stock' },
     { id: 'bike-models',  href: 'bike-models.html',   icon: '🏍',  label: 'Bike models' },
     { id: 'stock-entry',  href: 'stock-entry.html',   icon: '＋',  label: 'Add stock' },
+    { id: 'import',       href: 'import.html',         icon: '⬆',  label: 'Import data' },
   ];
 
   // Detect active page from current filename
   const page = location.pathname.split('/').pop().replace('.html', '') || 'dashboard';
 
   function buildSidebar() {
-    const sections = {
-      main:  NAV.filter(n => !n.section && n.id !== 'bike-models' && n.id !== 'stock-entry'),
-      shop:  NAV.filter(n => n.section === 'Shop' || n.id === 'tracker' || n.id === 'invoice' || n.id === 'advance'),
-      stock: NAV.filter(n => n.section === 'Stock' || n.id === 'bike-models' || n.id === 'stock-entry'),
-    };
-
     const itemHtml = (n) => {
       const active = page === n.id || (n.id === 'shop' && page === 'index');
-      return `<a class="sidebar-item ${active ? 'active' : ''}" href="${n.href}" id="sb-${n.id}">
+      // FIX: advance item uses id="nav-advance" so all page scripts can find it
+      const itemId = n.id === 'advance' ? 'nav-advance' : `sb-${n.id}`;
+      return `<a class="sidebar-item ${active ? 'active' : ''}" href="${n.href}" id="${itemId}">
         <span class="sidebar-icon">${n.icon}</span>
-        <span>${n.label}</span>
-        ${n.alert ? '<span class="sidebar-item-dot" id="sb-dot-advance" style="display:none;"></span>' : ''}
+        <span class="sidebar-item-label">${n.label}</span>
       </a>`;
     };
 
@@ -71,10 +67,7 @@
   }
 
   function inject() {
-    // Wrap page body in app-shell
     const existingContent = document.body.innerHTML;
-
-    // Extract page title from <title> tag
     const pageTitle = document.title.replace(' — Yadea Moratuwa', '').trim();
 
     document.body.innerHTML = `
@@ -99,7 +92,6 @@
         </div>
       </div>`;
 
-    // Update theme icon
     updateThemeIcon();
   }
 
@@ -118,14 +110,12 @@
     document.getElementById('sidebar-overlay')?.classList.remove('open');
   };
 
-  // Hook into toggleTheme to also update icon
   const _origToggle = window.toggleTheme;
   window.toggleTheme = function() {
     if (_origToggle) _origToggle();
     updateThemeIcon();
   };
 
-  // Show user email when auth loads
   function setUserInfo() {
     if (typeof firebase === 'undefined') return;
     firebase.auth().onAuthStateChanged(user => {
@@ -138,19 +128,17 @@
     });
   }
 
-  // Check advance alerts for dot
+  // FIX: update the label span inside nav-advance, not a separate hidden dot element
   async function checkAdvanceDot() {
     if (typeof AdvanceStore === 'undefined') return;
     try {
       const advances = await AdvanceStore.getAll();
-      const attn = advances.filter(a => a.status === 'active' &&
+      const hasAlert = advances.some(a => a.status === 'active' &&
         (AdvanceStore.isExpired(a) || AdvanceStore.needsCallReminder(a)));
-      const dot = document.getElementById('sb-dot-advance');
-      if (dot) dot.style.display = attn.length > 0 ? 'block' : 'none';
+      Utils.setAdvanceNavDot(hasAlert);
     } catch(e) {}
   }
 
-  // Run after DOM is ready
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => { inject(); setUserInfo(); setTimeout(checkAdvanceDot, 1500); });
   } else {

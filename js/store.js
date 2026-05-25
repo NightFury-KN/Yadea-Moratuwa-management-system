@@ -38,8 +38,6 @@ const Store = {
     return { id: snap.id, ...snap.data() };
   },
 
-  // Real-time listener — calls callback(records[]) whenever data changes.
-  // Returns the unsubscribe function — call it to stop listening.
   onSnapshot(callback) {
     return RECORDS_COL.orderBy('createdAt', 'desc').onSnapshot(snap => {
       const records = snap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -79,7 +77,6 @@ const AdvanceStore = {
     return { id: snap.id, ...snap.data() };
   },
 
-  // Append a call log entry using arrayUnion so it's safe with concurrent writes
   async addCallLog(id, note) {
     const entry = { at: new Date().toISOString(), note };
     await ADVANCES_COL.doc(id).update({
@@ -102,7 +99,6 @@ const AdvanceStore = {
     return this.getById(id);
   },
 
-  // Real-time listener for advances
   onSnapshot(callback) {
     return ADVANCES_COL.orderBy('createdAt', 'desc').onSnapshot(snap => {
       const records = snap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -110,12 +106,10 @@ const AdvanceStore = {
     });
   },
 
-  // ── Expiry helpers (same logic as before, work on plain objects) ──────────
-  // createdAt from Firestore comes back as a Timestamp — handle both
   _toMs(val) {
     if (!val) return Date.now();
-    if (val.toDate) return val.toDate().getTime(); // Firestore Timestamp
-    return new Date(val).getTime();                // ISO string fallback
+    if (val.toDate) return val.toDate().getTime();
+    return new Date(val).getTime();
   },
 
   hoursRemaining(record) {
@@ -139,14 +133,12 @@ const AdvanceStore = {
 // ── FILE UPLOAD (Firebase Storage) ───────────────────────────────────────────
 const FileStore = {
 
-  // Upload a File object to path, returns the public download URL
   async upload(file, path) {
     const ref = storage.ref(path);
     const snap = await ref.put(file);
     return snap.ref.getDownloadURL();
   },
 
-  // Convenience wrappers
   async uploadInfoSheet(recordId, file) {
     const ext  = file.name.split('.').pop();
     const path = `info-sheets/${recordId}.${ext}`;
@@ -267,7 +259,6 @@ const StockStore = {
   }
 };
 
-
 // ── UTILS ─────────────────────────────────────────────────────────────────────
 const Utils = {
 
@@ -344,5 +335,17 @@ const Utils = {
     if (hours <= 0) return 'countdown-expired';
     if (hours <= 24) return 'countdown-warning';
     return 'countdown-ok';
+  },
+
+  // ── NAV HELPER ──────────────────────────────────────────────────────────────
+  // Safely updates the Advance sidebar nav item without wiping its icon.
+  setAdvanceNavDot(hasAlert) {
+    const navEl = document.getElementById('nav-advance');
+    if (!navEl) return;
+    const label = navEl.querySelector('.sidebar-item-label') || navEl;
+    label.innerHTML = hasAlert
+      ? 'Advance <span class="nav-dot"></span>'
+      : 'Advance';
   }
+
 };

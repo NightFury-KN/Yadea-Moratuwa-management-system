@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Invoice — Yadea Moratuwa</title>
-  <script src="js/theme.js"></script>
+  <script src="js/theme.js?v=3"></script>
   <link rel="stylesheet" href="css/style.css">
   <style>
     /* ── Invoice-page specific ── */
@@ -158,10 +158,10 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-storage-compat.js"></script>
-<script src="js/firebase-config.js"></script>
-<script src="js/store.js"></script>
-<script src="js/auth.js"></script>
-<script src="js/sidebar.js"></script>
+<script src="js/firebase-config.js?v=3"></script>
+<script src="js/store.js?v=3"></script>
+<script src="js/auth.js?v=3"></script>
+<script src="js/sidebar.js?v=3"></script>
 <script>
   Auth.require();
 
@@ -358,7 +358,7 @@
 
   AdvanceStore.onSnapshot(advances => {
     const attn = advances.filter(a => a.status === 'active' && (AdvanceStore.isExpired(a) || AdvanceStore.needsCallReminder(a)));
-    if (attn.length > 0) document.getElementById('nav-advance').innerHTML = 'Advance <span class="nav-dot"></span>';
+    Utils.setAdvanceNavDot(attn.length > 0);
   });
 </script>
 </body>

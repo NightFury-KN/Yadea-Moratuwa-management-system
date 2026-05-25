@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Data Importer — Yadea Moratuwa</title>
+  <script src="js/theme.js"></script>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    body { font-family: 'DM Sans', sans-serif; }
+
+    .importer-wrap {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 32px 20px 60px;
+    }
+
+    .importer-header {
+      margin-bottom: 32px;
+    }
+    .importer-title {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 4px;
+    }
+    .importer-subtitle {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    /* Tabs */
+    .tab-bar {
+      display: flex;
+      gap: 4px;
+      border-bottom: 2px solid var(--border);
+      margin-bottom: 28px;
+    }
+    .tab-btn {
+      padding: 10px 20px;
+      font-size: 13px;
+      font-weight: 700;
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -2px;
+      cursor: pointer;
+      color: var(--text-muted);
+      font-family: inherit;
+      transition: all 0.15s;
+    }
+    .tab-btn.active {
+      color: var(--text);
+      border-bottom-color: var(--blue);
+    }
+    .tab-btn:hover:not(.active) { color: var(--text); }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* Section */
+    .section-block {
+      background: var(--surface-raised);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      margin-bottom: 18px;
+    }
+    .section-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-faint);
+      margin-bottom: 14px;
+    }
+
+    /* Template download */
+    .template-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .template-desc {
+      font-size: 13px;
+      color: var(--text-muted);
+      flex: 1;
+      min-width: 200px;
+    }
+    .template-desc strong { color: var(--text); }
+
+    /* Drop zone */
+    .drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 32px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.15s;
+      background: var(--surface);
+    }
+    .drop-zone:hover, .drop-zone.drag-over {
+      border-color: var(--blue);
+      background: var(--blue-bg);
+    }
+    .drop-zone-icon { font-size: 28px; margin-bottom: 8px; }
+    .drop-zone-text { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+    .drop-zone-sub  { font-size: 12px; color: var(--text-muted); }
+    .drop-zone input[type="file"] { display: none; }
+
+    /* Preview table */
+    .preview-wrap {
+      margin-top: 18px;
+      overflow-x: auto;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+    }
+    .preview-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    .preview-table th {
+      background: var(--surface-raised);
+      padding: 8px 12px;
+      text-align: left;
+      font-weight: 700;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-faint);
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .preview-table td {
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+      max-width: 180px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .preview-table tr:last-child td { border-bottom: none; }
+    .preview-table tr.row-ok td:first-child { border-left: 3px solid var(--green); }
+    .preview-table tr.row-warn td:first-child { border-left: 3px solid var(--amber); }
+    .preview-table tr.row-err td:first-child { border-left: 3px solid var(--red); }
+
+    .badge-ok   { background: var(--green-bg);  color: var(--green);  border: 1px solid var(--green-border);  border-radius: 20px; padding: 2px 8px; font-size: 11px; font-weight: 700; }
+    .badge-warn { background: var(--amber-bg);  color: var(--amber);  border: 1px solid var(--amber-border);  border-radius: 20px; padding: 2px 8px; font-size: 11px; font-weight: 700; }
+    .badge-err  { background: var(--red-bg);    color: var(--red);    border: 1px solid var(--red-border);    border-radius: 20px; padding: 2px 8px; font-size: 11px; font-weight: 700; }
+
+    /* Summary bar */
+    .summary-bar {
+      display: flex;
+      gap: 16px;
+      align-items: center;
+      padding: 12px 16px;
+      background: var(--surface-raised);
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+    .summary-num { font-size: 20px; font-weight: 800; }
+    .summary-txt { font-size: 12px; color: var(--text-muted); }
+    .summary-divider { width: 1px; height: 28px; background: var(--border); }
+
+    /* Import button */
+    .import-actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-top: 18px;
+    }
+    .progress-text { font-size: 13px; color: var(--text-muted); }
+
+    /* Log */
+    .import-log {
+      margin-top: 16px;
+      max-height: 220px;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      font-size: 12px;
+      font-family: 'DM Mono', monospace;
+    }
+    .log-line { padding: 2px 0; }
+    .log-ok   { color: var(--green); }
+    .log-err  { color: var(--red); }
+    .log-info { color: var(--text-muted); }
+
+    /* Column map helper */
+    .col-hint {
+      font-size: 12px;
+      color: var(--text-faint);
+      margin-top: 10px;
+      padding: 10px 12px;
+      background: var(--surface);
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      line-height: 1.8;
+    }
+    .col-hint code {
+      font-family: 'DM Mono', monospace;
+      background: var(--surface-raised);
+      border: 1px solid var(--border);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 11px;
+    }
+  </style>
+</head>
+<body>
+<div class="importer-wrap">
+
+  <div class="importer-header">
+    <a href="javascript:history.back()" style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--text-muted);text-decoration:none;margin-bottom:14px;" onmouseover="this.style.color='var(--text)'" onmouseout="this.style.color='var(--text-muted)'">← Back</a>
+    <div class="importer-title">⬆ Data Importer</div>
+    <div class="importer-subtitle">Upload CSV files to bulk-import bike models or stock units into Firebase</div>
+  </div>
+
+  <div class="tab-bar">
+    <button class="tab-btn active" onclick="switchTab('models')">🏍 Bike Models</button>
+    <button class="tab-btn" onclick="switchTab('stock')">📦 Stock Units</button>
+  </div>
+
+  <!-- ── BIKE MODELS TAB ───────────────────────────────────────────────────── -->
+  <div class="tab-panel active" id="tab-models">
+
+    <div class="section-block">
+      <div class="section-label">Step 1 — Prepare your CSV</div>
+      <div class="template-row">
+        <div class="template-desc">
+          Download the template, fill it in, save as CSV.<br>
+          <strong>Required:</strong> <code>name</code> &nbsp;|&nbsp;
+          <strong>Optional:</strong> <code>basePrice</code>, <code>promoNotes</code>, <code>colors</code> (semicolon-separated)
+        </div>
+        <button class="btn btn-secondary" onclick="downloadTemplate('models')">⬇ Download template</button>
+      </div>
+      <div class="col-hint">
+        Column names (header row must match exactly):<br>
+        <code>name</code> — model name, e.g. <em>Yadea T5L</em><br>
+        <code>basePrice</code> — number, e.g. <em>185000</em><br>
+        <code>promoNotes</code> — text, e.g. <em>5% off until Dec 2025</em><br>
+        <code>colors</code> — semicolon-separated, e.g. <em>Pearl White;Midnight Black;Sky Blue</em>
+      </div>
+    </div>
+
+    <div class="section-block">
+      <div class="section-label">Step 2 — Upload CSV</div>
+      <div class="drop-zone" id="drop-models" onclick="document.getElementById('file-models').click()"
+           ondragover="onDragOver(event,'drop-models')" ondragleave="onDragLeave('drop-models')" ondrop="onDrop(event,'models')">
+        <div class="drop-zone-icon">📄</div>
+        <div class="drop-zone-text">Click to choose file or drag & drop</div>
+        <div class="drop-zone-sub">CSV files only</div>
+        <input type="file" id="file-models" accept=".csv" onchange="onFileChange(event,'models')">
+      </div>
+    </div>
+
+    <div id="preview-models-wrap" style="display:none;">
+      <div class="section-block">
+        <div class="section-label">Step 3 — Review & Import</div>
+        <div class="preview-wrap">
+          <table class="preview-table" id="preview-models-table"></table>
+        </div>
+        <div class="summary-bar" id="summary-models"></div>
+        <div class="import-actions">
+          <button class="btn btn-primary" id="btn-import-models" onclick="runImport('models')">⬆ Import to Firebase</button>
+          <button class="btn btn-secondary" onclick="resetTab('models')">✕ Clear</button>
+          <span class="progress-text" id="progress-models"></span>
+        </div>
+        <div class="import-log" id="log-models" style="display:none;"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── STOCK UNITS TAB ───────────────────────────────────────────────────── -->
+  <div class="tab-panel" id="tab-stock">
+
+    <div class="section-block">
+      <div class="section-label">Step 1 — Prepare your CSV</div>
+      <div class="template-row">
+        <div class="template-desc">
+          Download the template, fill in your paper table data, save as CSV.<br>
+          <strong>Required:</strong> <code>modelName</code>, <code>colorName</code>, <code>motorNumber</code> &nbsp;|&nbsp;
+          <strong>Optional:</strong> <code>chassisNumber</code>, <code>dateReceived</code>, <code>source</code>, <code>sourceBranch</code>, <code>sourceRemarks</code>
+        </div>
+        <button class="btn btn-secondary" onclick="downloadTemplate('stock')">⬇ Download template</button>
+      </div>
+      <div class="col-hint">
+        Column names (header row must match exactly):<br>
+        <code>modelName</code> — must match an existing model name exactly, e.g. <em>Yadea T5L</em><br>
+        <code>colorName</code> — e.g. <em>Pearl White</em><br>
+        <code>motorNumber</code> — required, e.g. <em>YDG5-20241</em><br>
+        <code>chassisNumber</code> — optional<br>
+        <code>dateReceived</code> — optional, format <em>YYYY-MM-DD</em><br>
+        <code>source</code> — <em>company</em> or <em>branch</em> (default: company)<br>
+        <code>sourceBranch</code> — required if source is branch<br>
+        <code>sourceRemarks</code> — optional notes
+      </div>
+    </div>
+
+    <div class="section-block">
+      <div class="section-label">Step 2 — Upload CSV</div>
+      <div class="drop-zone" id="drop-stock" onclick="document.getElementById('file-stock').click()"
+           ondragover="onDragOver(event,'drop-stock')" ondragleave="onDragLeave('drop-stock')" ondrop="onDrop(event,'stock')">
+        <div class="drop-zone-icon">📄</div>
+        <div class="drop-zone-text">Click to choose file or drag & drop</div>
+        <div class="drop-zone-sub">CSV files only</div>
+        <input type="file" id="file-stock" accept=".csv" onchange="onFileChange(event,'stock')">
+      </div>
+    </div>
+
+    <div id="preview-stock-wrap" style="display:none;">
+      <div class="section-block">
+        <div class="section-label">Step 3 — Review & Import</div>
+        <div class="preview-wrap">
+          <table class="preview-table" id="preview-stock-table"></table>
+        </div>
+        <div class="summary-bar" id="summary-stock"></div>
+        <div class="import-actions">
+          <button class="btn btn-primary" id="btn-import-stock" onclick="runImport('stock')">⬆ Import to Firebase</button>
+          <button class="btn btn-secondary" onclick="resetTab('stock')">✕ Clear</button>
+          <span class="progress-text" id="progress-stock"></span>
+        </div>
+        <div class="import-log" id="log-stock" style="display:none;"></div>
+      </div>
+    </div>
+
+  </div>
+
+</div>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-storage-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/store.js"></script>
+<script src="js/auth.js"></script>
+<script>
+// ── Collection references (fallback in case store.js hasn't defined them)
+let BIKE_MODELS_COL_REF, STOCK_UNITS_COL_REF;
+document.addEventListener('DOMContentLoaded', () => {
+  BIKE_MODELS_COL_REF = firebase.firestore().collection('bikeModels');
+  STOCK_UNITS_COL_REF = firebase.firestore().collection('stockUnits');
+});
+
+// ── Templates ────────────────────────────────────────────────────────────────
+const TEMPLATES = {
+  models: {
+    headers: ['name', 'basePrice', 'promoNotes', 'colors'],
+    sample: [
+      ['Yadea T5L', '185000', '5% off until Dec 2025', 'Pearl White;Midnight Black;Sky Blue'],
+      ['Yadea G5',  '165000', '',                       'Matte Grey;Racing Red'],
+    ]
+  },
+  stock: {
+    headers: ['modelName', 'colorName', 'motorNumber', 'chassisNumber', 'dateReceived', 'source', 'sourceBranch', 'sourceRemarks'],
+    sample: [
+      ['Yadea T5L', 'Pearl White', 'YDG5-20241', 'CHS-20241', '2025-03-18', 'company', '', ''],
+      ['Yadea T5L', 'Midnight Black', 'YDG5-20242', 'CHS-20242', '2025-03-18', 'branch', 'Yadea Colombo 3', 'Transferred from main'],
+    ]
+  }
+};
+
+// ── State ────────────────────────────────────────────────────────────────────
+const state = { models: { rows: [], valid: 0, invalid: 0 }, stock: { rows: [], valid: 0, invalid: 0 } };
+let existingModels = []; // loaded on stock tab first use
+
+// ── Tabs ─────────────────────────────────────────────────────────────────────
+function switchTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach((b, i) => b.classList.toggle('active', ['models','stock'][i] === tab));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('tab-' + tab).classList.add('active');
+  if (tab === 'stock' && existingModels.length === 0) loadExistingModels();
+}
+
+async function loadExistingModels() {
+  try {
+    const snap = await BIKE_MODELS_COL_REF.orderBy('name', 'asc').get();
+    existingModels = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  } catch(e) { existingModels = []; }
+}
+
+// ── Template download ─────────────────────────────────────────────────────────
+function downloadTemplate(type) {
+  const { headers, sample } = TEMPLATES[type];
+  const rows = [headers, ...sample].map(r => r.map(c => `"${c}"`).join(',')).join('\n');
+  const blob = new Blob([rows], { type: 'text/csv' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `yadea_${type}_template.csv`; a.click();
+}
+
+// ── Drag & drop ───────────────────────────────────────────────────────────────
+function onDragOver(e, id) { e.preventDefault(); document.getElementById(id).classList.add('drag-over'); }
+function onDragLeave(id) { document.getElementById(id).classList.remove('drag-over'); }
+function onDrop(e, type) {
+  e.preventDefault();
+  const id = 'drop-' + type;
+  document.getElementById(id).classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) processFile(file, type);
+}
+function onFileChange(e, type) { if (e.target.files[0]) processFile(e.target.files[0], type); }
+
+// ── CSV parser ────────────────────────────────────────────────────────────────
+function parseCSV(text) {
+  const lines = text.trim().split(/\r?\n/);
+  if (lines.length < 2) return { headers: [], rows: [] };
+  const headers = parseCSVLine(lines[0]);
+  const rows = lines.slice(1).filter(l => l.trim()).map(l => {
+    const vals = parseCSVLine(l);
+    const obj = {};
+    headers.forEach((h, i) => obj[h.trim()] = (vals[i] || '').trim());
+    return obj;
+  });
+  return { headers, rows };
+}
+
+function parseCSVLine(line) {
+  const result = []; let cur = ''; let inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (c === '"') { inQ = !inQ; continue; }
+    if (c === ',' && !inQ) { result.push(cur); cur = ''; continue; }
+    cur += c;
+  }
+  result.push(cur);
+  return result;
+}
+
+// ── Process file ──────────────────────────────────────────────────────────────
+function processFile(file, type) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    const { headers, rows } = parseCSV(e.target.result);
+    if (rows.length === 0) { alert('No data rows found in CSV.'); return; }
+    type === 'models' ? validateModels(rows) : validateStock(rows);
+    renderPreview(type);
+    document.getElementById('preview-' + type + '-wrap').style.display = 'block';
+  };
+  reader.readAsText(file);
+}
+
+// ── Validation ────────────────────────────────────────────────────────────────
+function validateModels(rows) {
+  state.models.rows = rows.map(r => {
+    const errors = [];
+    if (!r.name) errors.push('name is required');
+    if (r.basePrice && isNaN(Number(r.basePrice))) errors.push('basePrice must be a number');
+    return { ...r, _errors: errors, _status: errors.length ? 'err' : 'ok' };
+  });
+  updateCounts('models');
+}
+
+function validateStock(rows) {
+  state.stock.rows = rows.map(r => {
+    const errors = [];
+    if (!r.modelName) errors.push('modelName is required');
+    if (!r.colorName)  errors.push('colorName is required');
+    if (!r.motorNumber) errors.push('motorNumber is required');
+    if (r.source && !['company','branch'].includes(r.source)) errors.push('source must be "company" or "branch"');
+    if (r.source === 'branch' && !r.sourceBranch) errors.push('sourceBranch required when source=branch');
+    if (r.dateReceived && !/^\d{4}-\d{2}-\d{2}$/.test(r.dateReceived)) errors.push('dateReceived must be YYYY-MM-DD');
+
+    // Warn if model not found in existing models
+    const warns = [];
+    if (r.modelName && existingModels.length > 0) {
+      const found = existingModels.find(m => m.name.trim().toLowerCase() === r.modelName.trim().toLowerCase());
+      if (!found) warns.push(`model "${r.modelName}" not found — will create link by name`);
+    }
+    const status = errors.length ? 'err' : warns.length ? 'warn' : 'ok';
+    return { ...r, _errors: errors, _warns: warns, _status: status };
+  });
+  updateCounts('stock');
+}
+
+function updateCounts(type) {
+  const rows = state[type].rows;
+  state[type].valid   = rows.filter(r => r._status !== 'err').length;
+  state[type].invalid = rows.filter(r => r._status === 'err').length;
+}
+
+// ── Render preview ─────────────────────────────────────────────────────────────
+function renderPreview(type) {
+  const rows = state[type].rows;
+  if (!rows.length) return;
+
+  const colKeys = type === 'models'
+    ? ['name', 'basePrice', 'promoNotes', 'colors']
+    : ['modelName', 'colorName', 'motorNumber', 'chassisNumber', 'dateReceived', 'source', 'sourceBranch'];
+
+  const thead = `<thead><tr><th>#</th>${colKeys.map(k => `<th>${k}</th>`).join('')}<th>Status</th></tr></thead>`;
+  const tbody = rows.map((r, i) => {
+    const msg = r._errors?.length ? r._errors.join(', ') : r._warns?.join(', ') || '✓';
+    const badge = r._status === 'err'  ? `<span class="badge-err">Error: ${msg}</span>` :
+                  r._status === 'warn' ? `<span class="badge-warn">⚠ ${msg}</span>` :
+                                         `<span class="badge-ok">OK</span>`;
+    return `<tr class="row-${r._status}">
+      <td style="color:var(--text-faint)">${i + 1}</td>
+      ${colKeys.map(k => `<td title="${r[k]||''}">${r[k] || '<span style="color:var(--text-faint)">—</span>'}</td>`).join('')}
+      <td>${badge}</td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('preview-' + type + '-table').innerHTML = thead + '<tbody>' + tbody + '</tbody>';
+
+  const { valid, invalid } = state[type];
+  document.getElementById('summary-' + type).innerHTML = `
+    <div><div class="summary-num" style="color:var(--green)">${valid}</div><div class="summary-txt">Ready to import</div></div>
+    <div class="summary-divider"></div>
+    <div><div class="summary-num" style="color:var(--red)">${invalid}</div><div class="summary-txt">Errors (will skip)</div></div>
+    <div class="summary-divider"></div>
+    <div><div class="summary-num">${rows.length}</div><div class="summary-txt">Total rows</div></div>`;
+}
+
+// ── Import ─────────────────────────────────────────────────────────────────────
+async function runImport(type) {
+  const rows = state[type].rows.filter(r => r._status !== 'err');
+  if (!rows.length) { alert('No valid rows to import.'); return; }
+
+  const btn = document.getElementById('btn-import-' + type);
+  const progress = document.getElementById('progress-' + type);
+  const logEl = document.getElementById('log-' + type);
+  btn.disabled = true;
+  logEl.style.display = 'block';
+  logEl.innerHTML = '';
+
+  const log = (msg, cls = 'log-info') => {
+    logEl.innerHTML += `<div class="log-line ${cls}">${msg}</div>`;
+    logEl.scrollTop = logEl.scrollHeight;
+  };
+
+  log(`Starting import of ${rows.length} rows…`);
+  let ok = 0, fail = 0;
+
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    progress.textContent = `${i + 1} / ${rows.length}`;
+    try {
+      if (type === 'models') {
+        await importModelRow(r);
+        log(`✓ [${i+1}] ${r.name}`, 'log-ok');
+      } else {
+        await importStockRow(r);
+        log(`✓ [${i+1}] ${r.motorNumber} — ${r.modelName} ${r.colorName}`, 'log-ok');
+      }
+      ok++;
+    } catch(e) {
+      log(`✗ [${i+1}] ${e.message}`, 'log-err');
+      fail++;
+    }
+  }
+
+  log(`Done. ${ok} imported, ${fail} failed.`, ok > 0 ? 'log-ok' : 'log-err');
+  progress.textContent = `✓ Complete: ${ok} imported`;
+  btn.disabled = false;
+}
+
+async function importModelRow(r) {
+  const colors = r.colors ? r.colors.split(/[;,]/).map(c => c.trim()).filter(Boolean) : [];
+  await BIKE_MODELS_COL_REF.add({
+    name:       r.name.trim(),
+    basePrice:  r.basePrice ? Number(r.basePrice) : null,
+    promoNotes: r.promoNotes || '',
+    colors,
+    createdAt:  firebase.firestore.FieldValue.serverTimestamp(),
+  });
+}
+
+async function importStockRow(r) {
+  // Try to find matching model id
+  let modelId = '';
+  if (existingModels.length > 0) {
+    const found = existingModels.find(m => m.name.trim().toLowerCase() === r.modelName.trim().toLowerCase());
+    if (found) modelId = found.id;
+  }
+  // Also check newly imported models in this session
+  if (!modelId) {
+    const snap = await BIKE_MODELS_COL_REF.where('name', '==', r.modelName.trim()).limit(1).get();
+    if (!snap.empty) modelId = snap.docs[0].id;
+  }
+
+  await STOCK_UNITS_COL_REF.add({
+    modelId,
+    modelName:      r.modelName.trim(),
+    colorName:      r.colorName.trim(),
+    motorNumber:    r.motorNumber.trim(),
+    chassisNumber:  r.chassisNumber || '',
+    dateReceived:   r.dateReceived  || '',
+    source:         r.source || 'company',
+    sourceBranch:   r.sourceBranch  || '',
+    sourceRemarks:  r.sourceRemarks || '',
+    status:         'available',
+    remarkLog:      [],
+    linkedAdvanceId: '',
+    linkedRecordId:  '',
+    createdAt:      firebase.firestore.FieldValue.serverTimestamp(),
+    updatedAt:      firebase.firestore.FieldValue.serverTimestamp(),
+  });
+}
+
+// ── Reset ─────────────────────────────────────────────────────────────────────
+function resetTab(type) {
+  state[type] = { rows: [], valid: 0, invalid: 0 };
+  document.getElementById('preview-' + type + '-wrap').style.display = 'none';
+  document.getElementById('file-' + type).value = '';
+  document.getElementById('log-' + type).innerHTML = '';
+  document.getElementById('log-' + type).style.display = 'none';
+  document.getElementById('progress-' + type).textContent = '';
+  document.getElementById('btn-import-' + type).disabled = false;
+}
+</script>
+</body>
+</html>
